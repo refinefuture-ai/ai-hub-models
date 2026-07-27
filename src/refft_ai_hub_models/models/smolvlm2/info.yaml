@@ -1,0 +1,110 @@
+name: SmolVLM2-500M-Video-Instruct
+id: smolvlm2
+status: published
+headline: Compact vision-language model that captions images and answers questions about them entirely on the NPU, with text, image and video-frame input.
+domain: Generative AI
+description: SmolVLM2-500M-Video-Instruct is a 500M-parameter instruction-tuned vision-language model. A SigLIP-style vision transformer turns each 512px tile into 1024 patches, which a pixel-shuffle and a linear connector compress to 64 tokens before they are spliced into the text sequence; a 32-layer grouped-query-attention decoder then generates the answer. On Hexagon the whole pipeline -- vision encoder, connector, prefill, decode, output projection and argmax -- executes on the NPU, leaving the host with tokenization, image loading and a 4-byte token read-back.
+use_case: Image-Text-to-Text
+tags:
+- llm
+- vlm
+- generative-ai
+- multimodal
+- quantized
+applicable_scenarios:
+- Image Captioning
+- Visual Question Answering
+- Video Frame Understanding
+- On-device Assistant
+- Accessibility and Screen Description
+related_models: []
+form_factors:
+- Phone
+- Tablet
+- Compute
+- IoT
+has_static_banner: false
+has_animated_banner: false
+dataset: []
+
+technical_details:
+  Parameters: 500M (32 text decoder layers, 12 vision encoder layers)
+  Text hidden size: '960 (padded to 1024 on device)'
+  Attention: Grouped-query attention, 15 query heads over 5 KV heads (group=3), head_dim=64
+  Vocabulary: '49280'
+  Context length: '4096'
+  Prefill sequence lengths: 14, 64, 78, 96, 128, 192, 256 single-shot; longer prompts use the 128-token multi-chunk ladder
+  Optimal prefill chunk: 'C=64 is the fastest prefill program on this bundle (measured peak, see perf.yaml `best.text_prefill`). The published bundle exports its multi-chunk ladder at 128, which is the slowest program measured; see `known_issues` in perf.yaml.'
+  Vision input: One 512x512 P6 PPM or CHWF tile -> 1024 patches (patch=16) -> 64 text-side tokens after pixel-shuffle (scale_factor=4); multiple tiles and video frames are passed comma-separated
+  Quantization: Mixed W4/W8 per-channel (PCQ) weights with fp16 activations; embeddings, output projection and the protected first/last text layers stay at W8
+  Execution: HMX dual-buffer WH-I4 MMA linear, flash_hmx prefill SDPA, fused fp16 + int8-KV decode SDPA, DSP lm_head with on-device argmax, DSP-resident vision encoder and connector
+  Use: Send a prompt with `refft-hexagon cli`, or serve the OpenAI-compatible endpoint with `refft-hexagon serve` and post to /v1/chat/completions.
+  TTFT: Time To First Token. For text it grows with prompt length across the prefill ladder. For an image prompt it is dominated by the one-off vision encode of each tile, which is included in the reported figure.
+  Response Rate: Steady-state token generation rate after the first token, measured with the KV cache growing inside the 4096-token capacity.
+  Minimum refft.cpp release required: v2026.07.26.00
+
+supported_platforms:
+- runtime: refft-hexagon
+  os: Android
+  arch: aarch64
+  hexagon_arch: v81
+  package: refft-hexagon_android-aarch64-v81.tar.xz
+  status: verified
+  notes: Reference platform. Verified end-to-end on Snapdragon 8 Elite Gen 5 (SM8850); see perf.yaml.
+- runtime: refft-hexagon
+  os: Windows
+  arch: arm64
+  hexagon_arch: v81
+  package: refft-hexagon_windows-arm64-v81.zip
+  status: package-available
+  notes: Same v81 serving bundle and CLI surface. Not measured here; no perf.yaml entry is published for it.
+- runtime: refft-hexagon
+  os: Linux
+  arch: arm64
+  hexagon_arch: v73
+  package: refft-hexagon_ubuntu-arm64-v73.tar.xz
+  status: blocked
+  tested_on: Dragonwing IQ-9075 EVK (QCS9075, Ubuntu 24.04.3, Hexagon v73)
+  notes: 'Tested. The runtime installs and `refft-hexagon version` runs, but the model cannot be loaded: `cli` and `serve` both abort with `basic_string::_M_create` during shared component resolution, before any model or DSP work. Root cause: this build hands the `--model` serving-bundle directory to a text-file reader. Not a bundle problem -- the same bundle loads on the android-aarch64-v81 package. See `known_issues` in perf.yaml; the device is recorded there under `blocked_devices`.'
+
+supported_chipsets:
+- qualcomm-snapdragon-8-elite-gen5
+
+blocked_chipsets:
+- id: qualcomm-qcs9075
+  reason: refft-hexagon v2026.07.26.00 ubuntu-arm64-v73 cannot load a serving bundle; see perf.yaml.
+
+runtime:
+  name: refft-hexagon
+  repository: https://github.com/refinefuture-ai/refft.cpp
+  release: v2026.07.26.00
+  release_url: https://github.com/refinefuture-ai/refft.cpp/releases/tag/v2026.07.26.00
+  commands:
+  - cli
+  - serve
+  - bench
+  - version
+  - help
+  install: scripts/install.sh
+  api: OpenAI-compatible (/v1/chat/completions) when run with `serve`
+
+model_package:
+  format: refft.hexagon.serving.v1
+  model: smolvlm
+  generation_kind: conditional
+  identity: python_visa_modeling_only
+  repository: https://huggingface.co/refinefuture-ai/SmolVLM2-500M-Video-Instruct-REFFT
+  package: SmolVLM2-500M-Video-Instruct-w4.refft
+  precision: w4a16
+
+license_type: apache-2.0
+research_paper: https://arxiv.org/abs/2504.05299
+research_paper_title: "SmolVLM: Redefining small and efficient multimodal models"
+source_repo: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
+license: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct/blob/main/README.md
+model_type_llm: true
+llm_details:
+  call_to_action: View Readme
+  refft_compatible: true
+  vision_compatible: true
+  devices: {}
