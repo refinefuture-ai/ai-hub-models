@@ -95,7 +95,7 @@ model_package:
   identity: python_visa_modeling_only
   repository: https://huggingface.co/refinefuture-ai/SmolVLM2-500M-Video-Instruct-REFFT
   package: SmolVLM2-500M-Video-Instruct-w4.refft
-  precision: w4a16
+  precision: w4+fp16
 
 license_type: apache-2.0
 research_paper: https://arxiv.org/abs/2504.05299

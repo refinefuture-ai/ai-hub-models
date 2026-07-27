@@ -163,7 +163,7 @@ devices:
             - quantization_qa_long
             - multi_chunk_prefill
 precisions:
-  w4a16:
+  w4+fp16:
     components:
       SmolVLM2-500M-Video-Instruct:
         performance_metrics:

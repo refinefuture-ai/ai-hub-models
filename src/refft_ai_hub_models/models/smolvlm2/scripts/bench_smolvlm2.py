@@ -796,7 +796,7 @@ def write_merged_perf(runs_dir: Path, path: Path) -> None:
         **({"blocked_devices": blocked_keys} if blocked_keys else {}),
         "devices": devices,
         "precisions": {
-            "w4a16": {
+            "w4+fp16": {
                 "components": {
                     name: {"performance_metrics": metrics}
                     for name, metrics in per_component.items()
