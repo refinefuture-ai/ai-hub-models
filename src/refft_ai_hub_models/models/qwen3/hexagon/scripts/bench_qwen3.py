@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""Measure GLM-4.6V-Flash on a Hexagon device and emit ``perf.yaml``.
+"""Measure Qwen3-4B-Instruct-2507 on a Hexagon device and emit ``perf.yaml``.
 
 Driven by ``scripts/run_perf.sh`` (which sources ``scripts/env.sh`` and exports
 the configuration); it can also be called directly with explicit flags.
 
 For every prompt in ``prompts/*.json`` the harness runs the on-device
-``refft-hexagon cli`` ``--bench-warmup-iters`` times to discard, then
-``--iters`` times to record, parses the runtime's own metric lines, and writes:
+``refft-hexagon cli`` (serving RFTB / directory bundle only -- never model-specific
+``*_cli`` binaries) ``--bench-warmup-iters`` times to discard, then ``--iters``
+times to record, parses the runtime's own metric lines, and writes:
 
-  reports/perf_runs.json   every parsed iteration, raw logs kept alongside
-  reports/logs/*.log       the raw device output per iteration
-  perf.yaml                the aggregated, checked-in performance record
+  reports/runs/<device>.json   every parsed iteration
+  reports/logs/*.log           the raw device output per iteration
+  perf.yaml                    the aggregated, checked-in performance record
 
-No ``REFFT_*`` environment variable is exported at any point: per refft's
-production rule the unset defaults are the device-calibrated optimum, and that
-frozen configuration is written into ``perf.yaml`` under ``configuration:``.
+Production path: ``refft-hexagon cli --model <serving.v1 bundle>``.
 """
 
 from __future__ import annotations
@@ -63,12 +62,22 @@ KNOWN_FAILURES: dict[str, str] = {
 
 # ------------------------------------------------------------------ parsing --
 
+# Full progress line (smol/glm-style). Qwen3 currently prints a shorter form.
 RE_FIRST_TOKEN = re.compile(
     r"\[visa_lm\] first_token=(?P<first_token>-?\d+) C=(?P<prefill_c>\d+) "
     r"prefill=(?P<prefill_tps>[\d.]+) tok/s \((?P<prefill_ms>[\d.]+) ms\) "
     r"vision=(?P<vision_ms>[\d.]+) ms pack=(?P<pack_ms>[\d.]+) ms "
     r"launch=(?P<launch_ms>[\d.]+) ms TTFT=(?P<ttft_s>[\d.]+)s "
     r"vision_tokens=(?P<vision_tokens>\d+) multi=(?P<multi>\d+)"
+)
+# Qwen3 short form: first_token=N pack_n=C real_n=R
+RE_FIRST_TOKEN_SHORT = re.compile(
+    r"\[visa_lm\] first_token=(?P<first_token>-?\d+)"
+    r"(?:\s+pack_n=(?P<prefill_c>\d+))?"
+    r"(?:\s+real_n=(?P<real_n>\d+))?"
+)
+RE_RIGHT_PAD = re.compile(
+    r"\[visa_lm\] right-pad prompt (?P<real_n>\d+) → C=(?P<prefill_c>\d+)"
 )
 RE_GENERATE = re.compile(
     r"\[visa_lm\] generate new=(?P<new_tokens>\d+) decode=(?P<decode_tps>[\d.]+) tok/s "
@@ -180,8 +189,7 @@ def parse_log(text: str) -> dict[str, Any]:
         }
     ft = RE_FIRST_TOKEN.search(text)
     if ft:
-        # Only available from the [visa_lm] line: which prefill program ran,
-        # which token was sampled first, and how long the vision stage took.
+        # Full progress line (when the runtime prints TTFT/prefill rates).
         rec["first_token_id"] = int(ft["first_token"])
         rec["prefill_c"] = int(ft["prefill_c"])
         rec["vision_ms"] = float(ft["vision_ms"])
@@ -192,12 +200,21 @@ def parse_log(text: str) -> dict[str, Any]:
         internal["prefill_pack_ms"] = float(ft["pack_ms"])
         internal["prefill_launch_ms"] = float(ft["launch_ms"])
         internal["ttft_ms"] = float(ft["ttft_s"]) * 1000.0
-        # `launch` is DSP program wall time, so C/launch is the prefill rate with
-        # host embed/pack excluded -- the figure refft's per-program gates use.
         launch = float(ft["launch_ms"])
         if launch > 0:
             internal["prefill_tokens_per_second_dsp_only"] = round(
                 int(ft["prefill_c"]) / launch * 1000.0, 4)
+    else:
+        # Qwen3 short progress form + right-pad line.
+        fts = RE_FIRST_TOKEN_SHORT.search(text)
+        if fts:
+            rec["first_token_id"] = int(fts["first_token"])
+            if fts.group("prefill_c"):
+                rec["prefill_c"] = int(fts["prefill_c"])
+        rp = RE_RIGHT_PAD.search(text)
+        if rp:
+            rec["prefill_c"] = int(rp["prefill_c"])
+            rec["real_prompt_tokens"] = int(rp["real_n"])
 
     gen = RE_GENERATE.search(text)
     if gen:
@@ -333,6 +350,24 @@ class AdbTransport(Transport):
                               check=False, timeout=timeout, env=self._env())
         return proc.stdout + proc.stderr, proc.returncode
 
+    def ensure_display_awake(self) -> None:
+        """Phone HTP clocks need an interactive (screen-on) power rail."""
+        self.shell(
+            "input keyevent KEYCODE_WAKEUP; "
+            "input keyevent KEYCODE_MENU; "
+            "svc power stayon true; "
+            "settings put system screen_off_timeout 1800000; "
+            "input swipe 500 1800 500 800 200"
+        )
+
+    def free_cdsp_clients(self) -> None:
+        """Drop leftover refft-hexagon / visa_server FastRPC holders."""
+        self.shell(
+            "for p in $(ps -A 2>/dev/null | "
+            "grep -iE 'refft-hexagon|visa_server' | grep -v grep | "
+            "awk '{print $2}'); do kill -9 $p 2>/dev/null; done; true"
+        )
+
 
 @dataclass
 class SshTransport(Transport):
@@ -347,14 +382,16 @@ class SshTransport(Transport):
     password: str = ""
 
     def shell(self, cmd: str, timeout: int | None = None) -> tuple[str, int]:
-        argv = [self.ssh, *self.opts, self.host, cmd]
+        # Force bash -lc so `export VAR=... && binary` works on all boards.
+        remote = ["bash", "-lc", cmd]
+        argv = [self.ssh, *self.opts, self.host, " ".join(shlex.quote(x) for x in remote)]
         password = self.password or os.environ.get("SSH_PASSWORD") or os.environ.get(
             "REFFT_SSH_PASSWORD", "")
         if password and shutil.which("sshpass"):
             argv = ["sshpass", "-p", password, *argv]
         else:
-            # Key-based hosts: allow BatchMode.
-            argv = [self.ssh, "-o", "BatchMode=yes", *self.opts, self.host, cmd]
+            argv = [self.ssh, "-o", "BatchMode=yes", *self.opts, self.host,
+                    " ".join(shlex.quote(x) for x in remote)]
         proc = subprocess.run(argv, capture_output=True, text=True,
                               check=False, timeout=timeout)
         return proc.stdout + proc.stderr, proc.returncode
@@ -393,47 +430,85 @@ class Device:
         }
 
     def env_prefix(self) -> str:
-        # GLM correct path: rope MODULE_PATH + max-perf + arch 73.
-        adsp = ":".join([f"{self.root}/lib", *self.extra_adsp_paths])
-        mod = os.environ.get("REFFT_HEXAGON_MODULE_PATH", "/librefft_hexagon_v73_rope.so")
-        arch = os.environ.get("REFFT_HEXAGON_ARCH_VERSION", "73")
-        perf = os.environ.get("REFFT_HEXAGON_MAX_PERFORMANCE_MODE", "1")
-        lat = os.environ.get("REFFT_HEXAGON_RPC_CONTROL_LATENCY_US", "1000")
-        ld = f"{self.root}/lib:{self.root}"
+        """Environment for pure ``refft-hexagon`` (serving) launches.
+
+        On Linux IQ-9075 the FastRPC client (libcdsprpc) often lives under a
+        pkg-root next to the board SDK, and the HTP skel is resolved via
+        ADSP_LIBRARY_PATH including ``/`` and ``<install>/lib``.
+        """
+        pkg = os.environ.get(
+            "PKG_ROOT",
+            "/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu",
+        )
+        adsp_parts = ["/", f"{self.root}/lib", f"{self.root}", *self.extra_adsp_paths]
+        adsp = ":".join(p for p in adsp_parts if p)
+        default_mod = ("/librefft_hexagon_skel_v81.so"
+                       if self.hexagon_version in ("v81", "81")
+                       else "/librefft_hexagon_v73.so")
+        mod = os.environ.get("REFFT_HEXAGON_MODULE_PATH", default_mod)
+        arch = os.environ.get("REFFT_HEXAGON_ARCH_VERSION",
+                              self.hexagon_version.lstrip("v") or "73")
+        # Prefer install/lib first (may contain libcdsprpc.so); then pkg-root.
+        # On Android leave pkg empty (fastrpc is system-provided).
+        ld_parts = [f"{self.root}/lib", self.root]
+        if pkg and not isinstance(self.transport, AdbTransport):
+            ld_parts.append(pkg)
+        ld = ":".join(ld_parts)
+        # Use export so vars survive `&&` chains under /bin/sh and bash.
         return (
             f"cd {self.root} && "
-            f"LD_LIBRARY_PATH={ld} "
+            f"export LD_LIBRARY_PATH={ld} "
             f"ADSP_LIBRARY_PATH={adsp} "
             f"DSP_LIBRARY_PATH={adsp} "
             f"REFFT_HEXAGON_MODULE_PATH={mod} "
-            f"REFFT_HEXAGON_ARCH_VERSION={arch} "
-            f"REFFT_HEXAGON_MAX_PERFORMANCE_MODE={perf} "
-            f"REFFT_HEXAGON_RPC_CONTROL_LATENCY_US={lat}"
+            f"REFFT_HEXAGON_ARCH_VERSION={arch}"
         )
 
     def run_cli(self, prompt: str, max_new_tokens: int, image: str | None,
                 sampler: str, warmup: str, device_id: int, timeout: int,
                 token_ids: list[int] | None = None) -> tuple[str, int]:
-        # Pinned-length entries pass ids directly, which skips the tokenizer and
-        # the chat template so the prefill length is exact.
-        prompt_args = (["--token_ids", ",".join(str(i) for i in token_ids)]
-                       if token_ids else ["--prompt", shlex.quote(prompt)])
+        """Invoke **only** ``refft-hexagon cli --model <serving bundle>``."""
+        # Prefer flat ./refft-hexagon (linux smoke); android uses ./bin/refft-hexagon.
+        bin_name = os.environ.get("REFFT_HEXAGON_BIN", "")
+        if not bin_name:
+            if isinstance(self.transport, AdbTransport):
+                bin_name = "./bin/refft-hexagon"
+            else:
+                bin_name = "./refft-hexagon"
+        logs = f"{self.root}/logs"
+        # Android multi-component packages reject --device_id; use --runner_device_id.
+        # Linux SRT package accepts --device_id and rejects --runner_device_id.
+        device_flag = (["--runner_device_id", str(device_id)]
+                       if isinstance(self.transport, AdbTransport)
+                       else ["--device_id", str(device_id)])
+        # Android uses --prompt_token_ids; linux SRT uses --token_ids.
+        if token_ids:
+            if isinstance(self.transport, AdbTransport):
+                prompt_args = ["--prompt_token_ids", ",".join(str(i) for i in token_ids)]
+            else:
+                prompt_args = ["--token_ids", ",".join(str(i) for i in token_ids)]
+        else:
+            prompt_args = ["--prompt", shlex.quote(prompt)]
         args = [
-            os.environ.get("REFFT_HEXAGON_BIN", "./refft-hexagon"), "cli",
+            bin_name, "cli",
             "--model", self.model_dir,
             "--backend", "hexagon",
-            "--sampler", sampler,
             *prompt_args,
             "--max_new_tokens", str(max_new_tokens),
             "--warmup", warmup,
-            "--runner_device_id", str(device_id),
+            *device_flag,
+            "--logs_dir", logs,
             "--print_perf_metrics",
         ]
         if image:
             tiles = [t if t.startswith("/") else f"{self.asset_dir}/{t}"
                      for t in (s.strip() for s in image.split(",")) if t]
             args += ["--image", ",".join(tiles)]
-        cmd = f"{self.env_prefix()} {' '.join(args)}"
+        _ = sampler  # greedy is the binary default; no --sampler on SRT path
+        cmd = (
+            f"{self.env_prefix()} && mkdir -p {logs} && "
+            f"{' '.join(args)}"
+        )
         return self.transport.shell(cmd, timeout=timeout)
 
 
@@ -471,6 +546,8 @@ def load_prompts(path: Path, kind: str) -> list[PromptSpec]:
 
 def bench_prompt(dev: Device, spec: PromptSpec, args: argparse.Namespace,
                  log_dir: Path) -> dict[str, Any]:
+    if isinstance(dev.transport, AdbTransport):
+        dev.transport.ensure_display_awake()
     iters: list[dict[str, Any]] = []
     total = args.warmup_iters + args.iters
     for i in range(total):
@@ -843,12 +920,11 @@ def write_merged_perf(runs_dir: Path, path: Path) -> None:
         },
     }
     header = (
-        "# GLM-4.6V-Flash on refft-hexagon.\n"
+        "# Qwen3-4B-Instruct-2507 on refft-hexagon (serving RFTB).\n"
         "#\n"
         "# Generated by scripts/run_perf.sh -- do not hand-edit. Every number below\n"
-        "# was measured on the device it is filed under, using the production-correct\n"
-        "# configuration in `devices.<device>.configuration` (rope MODULE_PATH +\n"
-        "# max-perf; right-pad + partial RoPE). Devices accumulate under reports/runs/.\n"
+        "# was measured on the device it is filed under via pure refft-hexagon cli\n"
+        "# --model <serving.v1>. Devices accumulate under reports/runs/.\n"
         f"# Measured: {', '.join(measured_keys) if measured_keys else 'none'}\n"
         + (f"# Blocked:  {', '.join(blocked_keys)}\n" if blocked_keys else "")
     )
@@ -859,25 +935,29 @@ def write_merged_perf(runs_dir: Path, path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    root = Path(__file__).resolve().parent.parent
+    # scripts/ → hardware root; prompts live at model root (../prompts).
+    hardware_root = Path(__file__).resolve().parent.parent
+    model_root = hardware_root.parent
+    root = hardware_root
     env = os.environ.get
 
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--adb", default=env("ADB", "adb"))
     ap.add_argument("--serial", default=env("ANDROID_SERIAL", ""))
-    ap.add_argument("--device-root", default=env("DEVICE_ROOT", "/var/refft_glm46v"))
+    ap.add_argument("--device-root", default=env(
+        "DEVICE_ROOT", "/home/ubuntu/refft_qwen3_smoke"))
     ap.add_argument("--device-model-dir", default=env(
         "DEVICE_MODEL_DIR",
-        "/var/refft_glm46v/GLM-4.6V-Flash-W4DA16-PERF-p768.refft"))
+        "/home/ubuntu/refft_qwen3_smoke/Qwen3-4B-Instruct-2507.refft"))
     ap.add_argument("--device-asset-dir", default=env("DEVICE_ASSET_DIR", ""))
     ap.add_argument("--hexagon-version", default=env("HEXAGON_VERSION", "v73"))
     ap.add_argument("--runtime-release", default=env("REFFT_TAG", "local-host-build"))
     ap.add_argument("--runtime-asset", default=env("REFFT_ASSET", "host-built-refft-hexagon"))
     ap.add_argument("--model-package", default=env(
-        "MODEL_DIR_NAME", "GLM-4.6V-Flash-W4DA16-PERF-p768.refft"))
+        "MODEL_PKG", "Qwen3-4B-Instruct-2507.refft"))
     ap.add_argument("--model-repository", default=env(
-        "HF_REPO_ID", "refinefuture-ai/GLM-4.6V-Flash-REFFT"))
-    ap.add_argument("--prompts-dir", type=Path, default=Path(env("PROMPTS_DIR", str(root / "prompts"))))
+        "HF_REPO_ID", "refinefuture-ai/Qwen3-4B-Instruct-2507-REFFT"))
+    ap.add_argument("--prompts-dir", type=Path, default=Path(env("PROMPTS_DIR", str(model_root / "prompts"))))
     ap.add_argument("--report-dir", type=Path, default=Path(env("REPORT_DIR", str(root / "reports"))))
     ap.add_argument("--perf-yaml", type=Path, default=root / "perf.yaml")
     ap.add_argument("--iters", type=int, default=int(env("BENCH_ITERS", "3")))
@@ -893,10 +973,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--target", default=env("TARGET_PLATFORM", "linux"),
                     choices=["android", "linux"],
                     help="android = adb, linux = ssh to an arm64 Linux board")
-    ap.add_argument("--ssh-host", default=env("SSH_HOST", "root@10.10.0.213"),
+    ap.add_argument("--ssh-host", default=env("SSH_HOST", "ubuntu@10.10.0.151"),
                     help="user@host for --target linux")
     ap.add_argument("--extra-adsp-paths", default=env(
-        "EXTRA_ADSP_PATHS", "/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/"),
+        "EXTRA_ADSP_PATHS", "/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp"),
                     help="colon-separated extra ADSP_LIBRARY_PATH entries (linux)")
     ap.add_argument("--rebuild", action="store_true",
                     help="regenerate perf.yaml from every recorded device under "
@@ -917,6 +997,9 @@ def main(argv: list[str] | None = None) -> int:
         transport: Transport = SshTransport(host=args.ssh_host)
     else:
         transport = AdbTransport(adb=args.adb, serial=args.serial)
+        transport.free_cdsp_clients()
+        transport.ensure_display_awake()
+        print("==> android: screen forced on (svc power stayon true)")
 
     dev = Device(
         transport=transport, root=args.device_root,
@@ -961,59 +1044,59 @@ def main(argv: list[str] | None = None) -> int:
     config = {
         "runtime_flags": {
             "backend": "hexagon",
+            "binary": "refft-hexagon cli",
+            "model_flag": "--model <serving RFTB or directory>",
             "sampler": args.sampler,
             "warmup": args.cli_warmup == "true",
             "print_perf_metrics": True,
-            "runner_device_id": args.device_id,
             "max_new_tokens_by_prompt": True,
+            "note": "Never uses model-specific *_cli binaries; serving path only.",
         },
         "runtime_environment": {
-            "LD_LIBRARY_PATH": "<install>/lib:<install>",
-            "ADSP_LIBRARY_PATH": "<install>/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/",
+            "LD_LIBRARY_PATH": "<pkg-root>:<install>/lib:<install>",
+            "ADSP_LIBRARY_PATH": "/:<install>/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp",
             "REFFT_HEXAGON_MODULE_PATH": os.environ.get(
-                "REFFT_HEXAGON_MODULE_PATH", "/librefft_hexagon_v73_rope.so"),
-            "REFFT_HEXAGON_ARCH_VERSION": "73",
-            "REFFT_HEXAGON_MAX_PERFORMANCE_MODE": "1",
-            "refft_overrides": [
-                "REFFT_HEXAGON_MODULE_PATH (rope_safe_reint skel; soft_pair wrong first_token)",
-                "REFFT_HEXAGON_MAX_PERFORMANCE_MODE=1",
-            ],
+                "REFFT_HEXAGON_MODULE_PATH", "/librefft_hexagon_v73.so"),
+            "REFFT_HEXAGON_ARCH_VERSION": args.hexagon_version.lstrip("v"),
+            "PKG_ROOT": os.environ.get(
+                "PKG_ROOT",
+                "/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu"),
+            "refft_overrides": [],
         },
         "schedule": {
-            "note": ("Correctness path for GLM-4.6V-Flash: interleaved partial RoPE "
-                     "(rotary_dim=64), right-pad prefill, lm_token_row=C_real-1, "
-                     "resident_window=1 on HtpRuntime. Not the first_token=220 speed A/B."),
-            "linear": "hmx dual-buffer WH-I4 MMA + DeepK (prefill and decode)",
-            "prefill_sdpa": "fused_fp16 (correctness)",
+            "note": ("refft production serving path: refft-hexagon cli loads "
+                     "hexagon.serving.v1 RFTB (python_visa identity). Host embed + "
+                     "pin-all multi weight pages; DSP prefill/decode + lm_head."),
+            "linear": "hmx dual-buffer WH-I4 MMA (prefill and decode)",
+            "prefill_sdpa": "flash_hmx / fused_fp16 (bundle default)",
             "decode_sdpa": "fused_fp16 + dequant_u8 (int8 KV)",
-            "lm_head": "DSP matvec_u8_i8 + argmax",
-            "attention": "GQA 32q/2kv, head_dim=128, partial_rotary_factor=0.5",
-            "power_mode": "max performance (REFFT_HEXAGON_MAX_PERFORMANCE_MODE=1)",
-            "rope": "interleaved partial; skel=rope_safe_reint",
-            "vision": "text-only pack (vision not in this serving artifact)",
+            "lm_head": "DSP matvec + argmax",
+            "attention": "GQA 32q/8kv, head_dim=128, full rotary",
+            "power_mode": "board default (no REFFT_* override)",
+            "vision": "text-only (Qwen3 LLM serving pack)",
         },
         "bundle": {
-            "quantization": "mixed W4/W8 per-channel (PCQ), fp16 activations (W4DA16-PERF)",
+            "quantization": "mixed W4/W8 per-channel (PCQ), fp16 activations",
             "layers": bundle.get("layers"),
             "kv_capacity_tokens": bundle.get("kv_capacity"),
             "prefill_programs": bundle.get("prefill_programs"),
-            "prefill_chunk_tokens_optimal": 32,
-            "prefill_chunk_tokens_in_bundle": 32,
-            "prefill_chunk_note": ("Verified gate uses C=32 single-shot prefill with "
-                                   "right-pad short prompts; lm_token_row=C_real-1."),
-            "resident_window": 1,
-            "vision_on_dsp": False,
+            "prefill_programs_exported": "C=16,32,64,128 single-shot right-pad",
+            "prefill_chunk_tokens_optimal": 64,
+            "vision_on_dsp": bool(bundle.get("vision_on_dsp", False)),
+            "identity": "python_visa",
+            "format": "refft.hexagon.serving.v1 (single-file RFTB or directory)",
         },
         "harness": {
             "iterations_recorded": args.iters,
             "warmup_iterations_discarded": args.warmup_iters,
             "aggregation": "mean over recorded iterations",
             "prompts": ["prompts/text_prompts.json"],
+            "binary": "refft-hexagon",
         },
         "metrics_source": {
             "note": ("Every reported number comes from the runtime's own "
                      "[metrics.genie.*] KPI lines (Genie-aligned). "
-                     "[visa_lm] first_token lines are recorded under runtime_internal."),
+                     "[visa_lm] progress lines are under runtime_internal."),
             "tokens_per_second": "metrics.genie.query.kpis token_generation_rate",
             "time_to_first_token_milliseconds": "metrics.genie.query.kpis time_to_first_token_ms",
             "prefill_tokens_per_second": "metrics.genie.query.kpis prompt_processing_rate",
@@ -1024,20 +1107,22 @@ def main(argv: list[str] | None = None) -> int:
         },
         "known_issues": [
             {
-                "id": "soft-pair-wrong-first-token",
-                "summary": ("librefft_hexagon_v73_soft_pair.so runs L40 but yields "
-                            "first_token=151361 (<|begin_of_box|>). Use rope_safe_reint "
-                            "for first_token=151350 (<think>)."),
+                "id": "require-full-refft-hexagon-binary",
+                "summary": ("Stock release tarball binaries can fail FastRPC weight "
+                            "mmap for pin-all multi-page Qwen3 (~2.1 GiB). Use the "
+                            "host-built refft-hexagon that matches the serving path "
+                            "(same binary that runs SmolVLM2 RFTB)."),
             },
             {
-                "id": "window2-mmap",
-                "summary": ("HtpRuntime resident_window=2 dual weight map often fails "
-                            "FastRPC mmap on IQ-9075; serving export uses window=1."),
+                "id": "need-libcdsprpc-on-linux",
+                "summary": ("LD_LIBRARY_PATH must include pkg-root libcdsprpc "
+                            "(e.g. /workspace/refinefuture-ai/pkg-root/usr/lib/"
+                            "aarch64-linux-gnu) or htpdrv_init fails."),
             },
             {
-                "id": "tps-not-comparable-to-first-token-220",
-                "summary": ("Historical ~8.9 tok/s used first_token=220 + ROTARY=0 + "
-                            "window=2 Python path. Correct 151350 path is ~4.5–5.5 tok/s."),
+                "id": "free-cdsp-before-run",
+                "summary": ("Stale visa_server / refft-hexagon holds HAP compute; "
+                            "killall before perf or dsp_iface_start times out."),
             },
         ],
     }
@@ -1054,8 +1139,8 @@ def main(argv: list[str] | None = None) -> int:
         "runtime_release": args.runtime_release,
         "model_package": args.model_package,
         "model_repository": args.model_repository,
-        "component": "GLM-4.6V-Flash",
-        "context_length": bundle.get("kv_capacity", 128),
+        "component": "Qwen3-4B-Instruct-2507",
+        "context_length": bundle.get("kv_capacity", 1024),
         "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "iterations": args.iters,
         "warmup_iterations": args.warmup_iters,

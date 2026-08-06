@@ -9,7 +9,10 @@
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODEL_ROOT="$(cd "${SCRIPTS_DIR}/.." && pwd)"
+# Layout: <model>/<hardware>/scripts → HARDWARE_ROOT=..  MODEL_ROOT=../..
+HARDWARE_ROOT="$(cd "${SCRIPTS_DIR}/.." && pwd)"
+MODEL_ROOT="$(cd "${SCRIPTS_DIR}/../.." && pwd)"
+PACKAGE_ROOT="${HARDWARE_ROOT}"
 
 # ------------------------------------------------------------------ release --
 # refft.cpp runtime release. Tag format vYYYY.MM.DD.NN.
@@ -45,13 +48,13 @@ MODEL_VARIANT="${MODEL_VARIANT:-w4}"
 MODEL_PKG="${MODEL_PKG:-SmolVLM2-500M-Video-Instruct-${MODEL_VARIANT}.refft}"
 
 # ---------------------------------------------------------------- host dirs --
-WORK_DIR="${WORK_DIR:-${MODEL_ROOT}/.work}"
+WORK_DIR="${WORK_DIR:-${HARDWARE_ROOT}/.work}"
 DOWNLOAD_DIR="${DOWNLOAD_DIR:-${WORK_DIR}/downloads}"
 # One extracted runtime per target so installing a second board does not clobber
 # the first one's binary.
 RUNTIME_DIR="${RUNTIME_DIR:-${WORK_DIR}/runtime-${TARGET_PLATFORM}-${HEXAGON_VERSION}}"
 BUNDLE_DIR="${BUNDLE_DIR:-${WORK_DIR}/${MODEL_PKG}}"  # downloaded serving bundle
-REPORT_DIR="${REPORT_DIR:-${MODEL_ROOT}/reports}"
+REPORT_DIR="${REPORT_DIR:-${HARDWARE_ROOT}/reports}"
 PROMPTS_DIR="${PROMPTS_DIR:-${MODEL_ROOT}/prompts}"
 SAMPLES_DIR="${SAMPLES_DIR:-${MODEL_ROOT}/samples}"
 

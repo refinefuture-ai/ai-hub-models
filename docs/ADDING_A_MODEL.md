@@ -198,33 +198,45 @@ to diagnose the v73 failure recorded in `smolvlm2/perf.yaml`.
 
 ---
 
-## 6. Write `info.yaml`
+## 6. Write `spec.yaml` and per-hardware `info.yaml`
 
-Hand-written; this is the model card. Mirror the field set in
-`smolvlm2/info.yaml`:
+### `spec.yaml` (model root) — introduction only
+
+Hardware-agnostic model card. Mirror the field set in `smolvlm2/spec.yaml`:
 
 * Identity: `name`, `id`, `headline`, `description`, `use_case`, `tags`,
   `applicable_scenarios`, `form_factors`
-* `technical_details` — the geometry from step 1, in prose a reader can use
+* `architecture` — geometry from step 1 (params, heads, vocab, context)
+* License and paper links
+* `hardwares` — list of packages under this model (`hexagon/`, `cuda/`, …)
+
+Do **not** put runtimes, chipsets, or measured platforms in `spec.yaml`.
+
+### `<hardware>/info.yaml` — hardware card
+
+One file per compute backend (`hexagon/info.yaml`, `cuda/info.yaml`, …):
+
+* `hardware` / `runtime` (`refft-hexagon` | `refft-cuda` | `refft-mlx` | `refft-amd`)
 * `supported_platforms` — one entry per release package, each with a `status`:
   `verified` (measured, has a `perf.yaml` entry), `package-available` (should
   work, not measured — say so), `blocked` (tested, does not work — say why)
-* `runtime` / `model_package` — the pinned release and bundle
-* License and paper links
+* `supported_chipsets` / `blocked_chipsets`
+* `runtime` / `model_package` — the pinned release and bundle for this backend
 
 Do not claim a platform is supported because it plausibly should be. Either it
 was measured, or its status says it was not.
 
 ---
 
-## 7. `perf.yaml` generates itself
+## 7. `perf.yaml` generates itself (under the hardware dir)
 
-`run_perf.sh` writes it. Never edit it by hand.
+`cd hexagon && scripts/run_perf.sh` writes
+`<hardware>/perf.yaml`. Never edit it by hand. The directory name **is** the
+hardware — do not add a `hardware:` field inside the file.
 
-* One device per sweep, recorded as `reports/runs/<device>.json`; `perf.yaml` is
-  rebuilt from all of them, so a second device appends.
-* Layout-only changes: `python3 scripts/bench_<id>.py --rebuild` — no
-  re-measuring, same data.
+* One device per sweep, recorded as `<hardware>/reports/runs/<device>.json`;
+  `perf.yaml` is rebuilt from all of them, so a second device appends.
+* Layout-only changes: `python3 <hardware>/scripts/bench_<id>.py --rebuild`
 * A sweep where every prompt fails records the device as `blocked` with the
   runtime's error. A sweep where only *some* prompts fail writes nothing, so a
   partial run cannot overwrite a good record.
@@ -254,8 +266,9 @@ nobody writes them down.
 - [ ] Prompts: one per prefill program, one multi-chunk, peak-prefill pinned by token ids
 - [ ] Every prompt generates a non-empty completion
 - [ ] `test_<id>.py`: geometry assertions, first-token sentinel, explainable gates
-- [ ] `install.sh` → `run_cli.sh` → `run_tests.sh` → `run_perf.sh` all pass on a clean device
-- [ ] `info.yaml` written; every platform's `status` reflects what was actually done
-- [ ] `perf.yaml` generated, not edited
-- [ ] Known issues recorded in the README and in `perf.yaml`
+- [ ] Under `<hardware>/scripts/`: `install.sh` → `run_cli.sh` → `run_tests.sh` → `run_perf.sh` all pass on a clean device
+- [ ] `spec.yaml` written (model intro only)
+- [ ] `<hardware>/info.yaml` written; every platform's `status` reflects what was done
+- [ ] `<hardware>/perf.yaml` generated under that hardware dir, not edited
+- [ ] Known issues recorded in the README and in `<hardware>/perf.yaml`
 - [ ] Model added to the table in the root [README](../README.md)

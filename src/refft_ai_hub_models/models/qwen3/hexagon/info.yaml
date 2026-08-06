@@ -1,0 +1,17 @@
+# Hardware package: Qualcomm Hexagon NPU via refft-hexagon.
+# Model introduction: ../spec.yaml
+# Measured numbers: ./perf.yaml
+hardware: hexagon
+runtime: refft-hexagon
+status: draft
+headline: Qwen3-4B-Instruct-2507 on refft-hexagon (serving RFTB).
+runtime:
+  name: refft-hexagon
+  install: scripts/install.sh
+model_package:
+  format: refft.hexagon.serving.v1
+  model: qwen3
+  package: Qwen3-4B-Instruct-2507.refft
+  precision: w4+fp16
+supported_platforms: []
+supported_chipsets: []

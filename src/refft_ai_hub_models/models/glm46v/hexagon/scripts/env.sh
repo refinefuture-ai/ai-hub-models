@@ -9,7 +9,10 @@
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODEL_ROOT="$(cd "${SCRIPTS_DIR}/.." && pwd)"
+# Layout: <model>/<hardware>/scripts → HARDWARE_ROOT=..  MODEL_ROOT=../..
+HARDWARE_ROOT="$(cd "${SCRIPTS_DIR}/.." && pwd)"
+MODEL_ROOT="$(cd "${SCRIPTS_DIR}/../.." && pwd)"
+PACKAGE_ROOT="${HARDWARE_ROOT}"
 
 # ------------------------------------------------------------------ release --
 REFFT_REPO="${REFFT_REPO:-refinefuture-ai/refft.cpp}"
@@ -41,11 +44,11 @@ MODEL_PKG="${MODEL_PKG:-GLM-4.6V-Flash-W4.refft}"
 MODEL_DIR_NAME="${MODEL_DIR_NAME:-GLM-4.6V-Flash-W4DA16-PERF-p768.refft}"
 
 # ---------------------------------------------------------------- host dirs --
-WORK_DIR="${WORK_DIR:-${MODEL_ROOT}/.work}"
+WORK_DIR="${WORK_DIR:-${HARDWARE_ROOT}/.work}"
 DOWNLOAD_DIR="${DOWNLOAD_DIR:-${WORK_DIR}/downloads}"
 RUNTIME_DIR="${RUNTIME_DIR:-${WORK_DIR}/runtime-${TARGET_PLATFORM}-${HEXAGON_VERSION}}"
 BUNDLE_DIR="${BUNDLE_DIR:-${WORK_DIR}/${MODEL_DIR_NAME}}"
-REPORT_DIR="${REPORT_DIR:-${MODEL_ROOT}/reports}"
+REPORT_DIR="${REPORT_DIR:-${HARDWARE_ROOT}/reports}"
 PROMPTS_DIR="${PROMPTS_DIR:-${MODEL_ROOT}/prompts}"
 
 # -------------------------------------------------------------- device dirs --

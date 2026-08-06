@@ -1,42 +1,13 @@
-name: SmolVLM2-500M-Video-Instruct
-id: smolvlm2
-status: published
-headline: Compact vision-language model that captions images and answers questions about them entirely on the NPU, with text, image and video-frame input.
-domain: Generative AI
-description: SmolVLM2-500M-Video-Instruct is a 500M-parameter instruction-tuned vision-language model. A SigLIP-style vision transformer turns each 512px tile into 1024 patches, which a pixel-shuffle and a linear connector compress to 64 tokens before they are spliced into the text sequence; a 32-layer grouped-query-attention decoder then generates the answer. On Hexagon the whole pipeline -- vision encoder, connector, prefill, decode, output projection and argmax -- executes on the NPU, leaving the host with tokenization, image loading and a 4-byte token read-back.
-use_case: Image-Text-to-Text
-tags:
-- llm
-- vlm
-- generative-ai
-- multimodal
-- quantized
-applicable_scenarios:
-- Image Captioning
-- Visual Question Answering
-- Video Frame Understanding
-- On-device Assistant
-- Accessibility and Screen Description
-related_models: []
-form_factors:
-- Phone
-- Tablet
-- Compute
-- IoT
-has_static_banner: false
-has_animated_banner: false
-dataset: []
+# Hardware package: Qualcomm Hexagon NPU via refft-hexagon.
+# Model introduction: ../spec.yaml
+# Measured numbers: ./perf.yaml
+hardware: hexagon
+runtime: refft-hexagon
+status: verified
+headline: SmolVLM2 on Qualcomm Hexagon HTP (refft-hexagon serving pack).
 
 technical_details:
-  Parameters: 500M (32 text decoder layers, 12 vision encoder layers)
-  Text hidden size: '960 (padded to 1024 on device)'
-  Attention: Grouped-query attention, 15 query heads over 5 KV heads (group=3), head_dim=64
-  Vocabulary: '49280'
-  Context length: '4096'
-  Prefill sequence lengths: 14, 64, 78, 96, 128, 192, 256 single-shot; longer prompts use the 128-token multi-chunk ladder
   Optimal prefill chunk: 'C=64 is the fastest prefill program on this bundle (measured peak, see perf.yaml `best.text_prefill`). The published bundle exports its multi-chunk ladder at 128, which is the slowest program measured; see `known_issues` in perf.yaml.'
-  Vision input: One 512x512 P6 PPM or CHWF tile -> 1024 patches (patch=16) -> 64 text-side tokens after pixel-shuffle (scale_factor=4); multiple tiles and video frames are passed comma-separated
-  Quantization: Mixed W4/W8 per-channel (PCQ) weights with fp16 activations; embeddings, output projection and the protected first/last text layers stay at W8
   Execution: HMX dual-buffer WH-I4 MMA linear, flash_hmx prefill SDPA, fused fp16 + int8-KV decode SDPA, DSP lm_head with on-device argmax, DSP-resident vision encoder and connector
   Use: Send a prompt with `refft-hexagon cli`, or serve the OpenAI-compatible endpoint with `refft-hexagon serve` and post to /v1/chat/completions.
   TTFT: Time To First Token. For text it grows with prompt length across the prefill ladder. For an image prompt it is dominated by the one-off vision encode of each tile, which is included in the reported figure.
@@ -103,14 +74,6 @@ model_package:
   package: SmolVLM2-500M-Video-Instruct-w4.refft
   precision: w4+fp16
 
-license_type: apache-2.0
-research_paper: https://arxiv.org/abs/2504.05299
-research_paper_title: "SmolVLM: Redefining small and efficient multimodal models"
-source_repo: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
-license: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct/blob/main/README.md
-model_type_llm: true
 llm_details:
-  call_to_action: View Readme
   refft_compatible: true
   vision_compatible: true
-  devices: {}

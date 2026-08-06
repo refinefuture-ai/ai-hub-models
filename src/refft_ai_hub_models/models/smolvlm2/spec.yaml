@@ -1,0 +1,75 @@
+# Model introduction (hardware-agnostic).
+# Hardware packaging, runtimes, and measured platforms live under
+# <hardware>/info.yaml (e.g. hexagon/info.yaml). Perf numbers live under
+# <hardware>/perf.yaml.
+name: SmolVLM2-500M-Video-Instruct
+id: smolvlm2
+status: published
+headline: Compact vision-language model that captions images and answers questions about them on-device, with text, image and video-frame input.
+domain: Generative AI
+description: >
+  SmolVLM2-500M-Video-Instruct is a 500M-parameter instruction-tuned
+  vision-language model. A SigLIP-style vision transformer turns each 512px
+  tile into 1024 patches, which a pixel-shuffle and a linear connector compress
+  to 64 tokens before they are spliced into the text sequence; a 32-layer
+  grouped-query-attention decoder then generates the answer. Tokenization and
+  image loading stay on the host; the compute backend depends on the hardware
+  package (see hexagon/, cuda/, mlx/, amd/).
+use_case: Image-Text-to-Text
+tags:
+- llm
+- vlm
+- generative-ai
+- multimodal
+- quantized
+applicable_scenarios:
+- Image Captioning
+- Visual Question Answering
+- Video Frame Understanding
+- On-device Assistant
+- Accessibility and Screen Description
+related_models: []
+form_factors:
+- Phone
+- Tablet
+- Compute
+- IoT
+has_static_banner: false
+has_animated_banner: false
+dataset: []
+
+architecture:
+  Parameters: 500M (32 text decoder layers, 12 vision encoder layers)
+  Text hidden size: '960 (padded to 1024 on some backends)'
+  Attention: Grouped-query attention, 15 query heads over 5 KV heads (group=3), head_dim=64
+  Vocabulary: '49280'
+  Context length: '4096'
+  Prefill sequence lengths: 14, 64, 78, 96, 128, 192, 256 single-shot; longer prompts use the 128-token multi-chunk ladder
+  Vision input: One 512x512 P6 PPM or CHWF tile -> 1024 patches (patch=16) -> 64 text-side tokens after pixel-shuffle (scale_factor=4); multiple tiles and video frames are passed comma-separated
+  Quantization (published pack): Mixed W4/W8 per-channel (PCQ) weights with fp16 activations; embeddings, output projection and the protected first/last text layers stay at W8
+
+license_type: apache-2.0
+research_paper: https://arxiv.org/abs/2504.05299
+research_paper_title: "SmolVLM: Redefining small and efficient multimodal models"
+source_repo: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
+license: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct/blob/main/README.md
+model_type_llm: true
+llm_details:
+  call_to_action: View Readme
+  vision_compatible: true
+
+# Hardware packages present under this model directory (each has its own
+# info.yaml + perf.yaml + scripts/ for refft-<hw>).
+hardwares:
+- id: hexagon
+  runtime: refft-hexagon
+  path: hexagon/
+- id: cuda
+  runtime: refft-cuda
+  path: cuda/
+- id: mlx
+  runtime: refft-mlx
+  path: mlx/
+- id: amd
+  runtime: refft-amd
+  path: amd/

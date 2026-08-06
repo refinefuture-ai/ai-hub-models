@@ -8,23 +8,19 @@ the DSP. The host only tokenizes, loads the image tile, and reads back a 4-byte
 token id.
 
 This directory is self-contained. On a clean machine with `adb` and a Hexagon
-v81 device attached, `scripts/install.sh` downloads everything and
-`scripts/run_perf.sh` regenerates [`perf.yaml`](perf.yaml) from real
+v81 device attached, enter `hexagon/` and run `scripts/install.sh` / `scripts/run_perf.sh` to regenerate [`hexagon/perf.yaml`](hexagon/perf.yaml) from real
 measurements. An arm64 Linux board is reached the same way over ssh with
 `--target linux`.
 
-| File | Role |
+| Path | Role |
 |------|------|
-| [`info.yaml`](info.yaml) | Model card: geometry, quantization, and the platforms the runtime supports |
-| [`perf.yaml`](perf.yaml) | Measured performance plus the frozen configuration it was measured under |
-| [`prompts/text_prompts.json`](prompts/text_prompts.json) | Text prompts, one per prefill program plus a multi-chunk case |
-| [`prompts/vision_prompts.json`](prompts/vision_prompts.json) | Image prompts for the DSP vision path |
-| [`scripts/install.sh`](scripts/install.sh) | Download runtime + model bundle, verify, push to device |
-| [`scripts/run_cli.sh`](scripts/run_cli.sh) | Run one prompt (text or image) |
-| [`scripts/run_perf.sh`](scripts/run_perf.sh) | Performance sweep; regenerates `perf.yaml` |
-| [`scripts/run_tests.sh`](scripts/run_tests.sh) | Functional tests and throughput gates |
-| [`scripts/make_test_image.py`](scripts/make_test_image.py) | Produce the 512x512 P6 PPM tile the vision prompts use |
-| [`scripts/make_token_ids.py`](scripts/make_token_ids.py) | Encode a prompt to exact token ids, to pin a benchmark to an exact prefill length |
+| [`spec.yaml`](spec.yaml) | **Model introduction only** (architecture, license, tags; hardware-agnostic) |
+| [`hexagon/info.yaml`](hexagon/info.yaml) | **Hexagon hardware card** (refft-hexagon platforms, package, chipsets) |
+| [`hexagon/perf.yaml`](hexagon/perf.yaml) | Measured Hexagon performance (no hardware field; path implies Hexagon) |
+| [`hexagon/scripts/`](hexagon/scripts/) | Hexagon install / cli / perf / tests (`refft-hexagon`) |
+| [`cuda/`](cuda/), [`mlx/`](mlx/), [`amd/`](amd/) | Other hardware packages (scaffold; each has own `info.yaml` + `perf.yaml` + `scripts/`) |
+| [`prompts/text_prompts.json`](prompts/text_prompts.json) | Shared text prompts |
+| [`prompts/vision_prompts.json`](prompts/vision_prompts.json) | Shared image prompts |
 
 ## Requirements
 
@@ -39,6 +35,7 @@ measurements. An arm64 Linux board is reached the same way over ssh with
 ## Install
 
 ```bash
+cd hexagon
 scripts/install.sh
 ```
 
@@ -54,10 +51,10 @@ test image, and smoke-runs `refft-hexagon version`.
 Useful options:
 
 ```bash
-scripts/install.sh --tag v2026.07.26.00 --hexagon-version v81
-scripts/install.sh --serial <adb-serial>     # pick a device
-scripts/install.sh --skip-model              # runtime only
-scripts/install.sh --force                   # re-download and re-push
+hexagon/scripts/install.sh --tag v2026.07.26.00 --hexagon-version v81
+hexagon/scripts/install.sh --serial <adb-serial>     # pick a device
+hexagon/scripts/install.sh --skip-model              # runtime only
+hexagon/scripts/install.sh --force                   # re-download and re-push
 ```
 
 ### Targeting an arm64 Linux board
@@ -80,8 +77,8 @@ export DEVICE_ASSET_DIR=/var/refft_smolvlm2
 export REFFT_HEXAGON_MODULE_PATH=/librefft_hexagon_v73.so
 export REFFT_HEXAGON_ARCH_VERSION=73
 
-scripts/run_perf.sh --skip-vision   # regenerates perf.yaml
-scripts/run_cli.sh --prompt "Hello, who are you?"
+hexagon/scripts/run_perf.sh --skip-vision   # regenerates perf.yaml
+hexagon/scripts/run_cli.sh --prompt "Hello, who are you?"
 ```
 
 On lab **151** the bundle often lives at
@@ -104,8 +101,8 @@ Device layout after install:
 ## Run a prompt
 
 ```bash
-scripts/run_cli.sh --prompt "Hello, who are you?"
-scripts/run_cli.sh --prompt "Can you describe this image?" --image vision_test_512.ppm
+hexagon/scripts/run_cli.sh --prompt "Hello, who are you?"
+hexagon/scripts/run_cli.sh --prompt "Can you describe this image?" --image vision_test_512.ppm
 ```
 
 `--image` takes a name relative to the pushed asset directory or an absolute
@@ -115,7 +112,7 @@ JPEG offline:
 ```bash
 python3 scripts/make_test_image.py --from-image samples/cat_sketch.png --out cat.ppm
 adb push cat.ppm /data/local/tmp/refft-smolvlm2-assets/
-scripts/run_cli.sh --prompt "What is in this picture?" --image cat.ppm
+hexagon/scripts/run_cli.sh --prompt "What is in this picture?" --image cat.ppm
 ```
 
 Multiple tiles (or video frames) are comma-separated: `--image f0.ppm,f1.ppm`.
@@ -123,7 +120,7 @@ Multiple tiles (or video frames) are comma-separated: `--image f0.ppm,f1.ppm`.
 ## Test
 
 ```bash
-scripts/run_tests.sh
+hexagon/scripts/run_tests.sh
 ```
 
 Asserts bundle geometry (32 layers, 4096-token KV, 9 prefill programs, vision on
@@ -137,9 +134,9 @@ decode and prefill throughput clear their gates. Report:
 ## Benchmark
 
 ```bash
-scripts/run_perf.sh                       # 1 discarded warmup + 3 recorded iterations
-scripts/run_perf.sh --iters 5 --warmup-iters 2
-scripts/run_perf.sh --only chat_short,vision_describe
+hexagon/scripts/run_perf.sh                       # 1 discarded warmup + 3 recorded iterations
+hexagon/scripts/run_perf.sh --iters 5 --warmup-iters 2
+hexagon/scripts/run_perf.sh --only chat_short,vision_describe
 ```
 
 Rewrites `perf.yaml` and keeps every parsed iteration in
@@ -253,7 +250,7 @@ curl http://127.0.0.1:8080/v1/chat/completions \
 
 ## Platform support
 
-See `supported_platforms` in [`info.yaml`](info.yaml).
+See `supported_platforms` in [`hexagon/info.yaml`](hexagon/info.yaml) (model intro is in [`spec.yaml`](spec.yaml)).
 
 | Platform | Package | Status |
 |----------|---------|--------|

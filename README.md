@@ -13,14 +13,25 @@ repository is hand-written performance data.
 
 ```text
 src/refft_ai_hub_models/models/<model_id>/
-  README.md            what the model is, how to install / test / benchmark it
-  info.yaml            model card: geometry, quantization, supported platforms
-  perf.yaml            generated: measured performance + the frozen config
-  prompts/*.json       the prompts the tests and the benchmark run
-  samples/             any binary test asset (image tiles, ...)
-  scripts/             install / run / test / benchmark
-  reports/             generated: per-device runs, raw device logs, test report
+  README.md                 how to install / test / benchmark
+  spec.yaml                 model introduction only (architecture, license, tags)
+  prompts/*.json            shared prompts (all hardwares)
+  samples/                  shared test assets
+  <hardware>/               one package per compute backend (hexagon|cuda|mlx|amd)
+    info.yaml               hardware card: runtime, platforms, chipsets, package
+    perf.yaml               measured numbers for this hardware only (path = hardware)
+    reports/runs/*.json     per-device run files for this hardware
+    scripts/                real install / cli / perf / tests for that runtime
+                            (refft-hexagon | refft-cuda | refft-mlx | refft-amd)
 ```
+
+There is **no** `<model>/scripts` dispatcher. Pick a hardware directory and run
+its scripts in place, e.g. `cd hexagon && scripts/run_perf.sh`.
+
+`spec.yaml` never describes a single chip or runtime. `info.yaml` and `perf.yaml`
+never live at the model root — they always sit under a hardware directory so
+the path itself is the hardware identity (no `hardware:` field needed in
+`perf.yaml`).
 
 ## Models
 
@@ -31,7 +42,7 @@ src/refft_ai_hub_models/models/<model_id>/
 ## Quick start
 
 ```bash
-cd src/refft_ai_hub_models/models/smolvlm2
+cd src/refft_ai_hub_models/models/smolvlm2/hexagon
 scripts/install.sh          # download runtime + bundle, push to device
 scripts/run_cli.sh --prompt "Hello, who are you?"
 scripts/run_tests.sh        # functional tests and throughput gates
@@ -41,6 +52,7 @@ scripts/run_perf.sh         # regenerates perf.yaml
 Targeting an arm64 Linux board instead of an Android phone:
 
 ```bash
+cd hexagon
 scripts/install.sh --target linux --ssh-host ubuntu@10.0.0.5
 TARGET_PLATFORM=linux SSH_HOST=ubuntu@10.0.0.5 scripts/run_perf.sh
 ```

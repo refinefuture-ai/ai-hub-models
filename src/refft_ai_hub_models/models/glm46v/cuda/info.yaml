@@ -1,0 +1,14 @@
+# Hardware package: cuda via refft-cuda.
+# Model introduction: ../spec.yaml
+# Measured numbers: ./perf.yaml (empty until measured)
+hardware: cuda
+runtime: refft-cuda
+status: not-measured
+headline: "glm46v on refft-cuda (package scaffold; not measured yet)."
+supported_platforms: []
+supported_chipsets: []
+blocked_chipsets: []
+runtime_detail:
+  name: refft-cuda
+  install: scripts/install.sh
+  note: Scripts and measurements will be filled when this backend is brought up.
