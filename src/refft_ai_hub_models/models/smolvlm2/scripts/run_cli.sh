@@ -46,6 +46,11 @@ done
 
 require_device
 
+# Phone measurements need the panel on (HTP clocks / thermal rail).
+if [[ "${TARGET_PLATFORM}" == "android" ]]; then
+  dev_shell "input keyevent KEYCODE_WAKEUP; svc power stayon true; settings put system screen_off_timeout 1800000" || true
+fi
+
 dev_shell "[ -f ${DEVICE_ROOT}/bin/refft-hexagon ]" \
   || die "runtime missing on device; run scripts/install.sh"
 dev_shell "[ -f ${DEVICE_MODEL_DIR}/serving_manifest.json ]" \
@@ -71,6 +76,7 @@ fi
 # prefill length is exactly the number of ids given. printf %q keeps a free-text
 # prompt intact through the device shell.
 if [[ -n "${TOKEN_IDS}" ]]; then
+  # Device packages expose --prompt_token_ids (bypass tokenizer + chat template).
   PROMPT_ARG="--prompt_token_ids ${TOKEN_IDS}"
 else
   PROMPT_ARG="--prompt $(printf '%q' "${PROMPT}")"

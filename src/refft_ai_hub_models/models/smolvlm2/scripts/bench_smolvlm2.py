@@ -29,6 +29,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -314,6 +315,31 @@ class AdbTransport(Transport):
                               check=False, timeout=timeout, env=self._env())
         return proc.stdout + proc.stderr, proc.returncode
 
+    def ensure_display_awake(self) -> None:
+        """Wake the panel and keep it on for the whole measurement.
+
+        Phone HTP / CDSP clocks and thermal policy are gated by display power
+        state. Measuring with the screen off under-reports tok/s and is not a
+        valid phone KPI. Called at suite start and before every prompt.
+        """
+        # stayon true = keep display on while USB is connected; also lengthen
+        # the interactive timeout as a belt-and-suspenders for non-USB setups.
+        self.shell(
+            "input keyevent KEYCODE_WAKEUP; "
+            "input keyevent KEYCODE_MENU; "
+            "svc power stayon true; "
+            "settings put system screen_off_timeout 1800000; "
+            "input swipe 500 1800 500 800 200"
+        )
+
+    def free_cdsp_clients(self) -> None:
+        """Kill leftover FastRPC clients that pin HAP compute resources."""
+        self.shell(
+            "for p in $(ps -A 2>/dev/null | "
+            "grep -iE 'refft-hexagon|visa_server' | grep -v grep | "
+            "awk '{print $2}'); do kill -9 $p 2>/dev/null; done; true"
+        )
+
 
 @dataclass
 class SshTransport(Transport):
@@ -321,14 +347,22 @@ class SshTransport(Transport):
 
     host: str = ""
     ssh: str = "ssh"
-    opts: tuple[str, ...] = ("-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new")
+    opts: tuple[str, ...] = (
+        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", "ConnectTimeout=20",
+    )
 
     def shell(self, cmd: str, timeout: int | None = None) -> tuple[str, int]:
         argv = [self.ssh, *self.opts, self.host, cmd]
+        password = os.environ.get("SSH_PASSWORD") or os.environ.get(
+            "REFFT_SSH_PASSWORD", "")
+        if password and shutil.which("sshpass"):
+            argv = ["sshpass", "-p", password, *argv]
+        else:
+            argv = [self.ssh, "-o", "BatchMode=yes", *self.opts, self.host, cmd]
         proc = subprocess.run(argv, capture_output=True, text=True,
                               check=False, timeout=timeout)
         return proc.stdout + proc.stderr, proc.returncode
-
 
 @dataclass
 class Device:
@@ -364,24 +398,32 @@ class Device:
         }
 
     def env_prefix(self) -> str:
-        # Exactly the production launch environment: library paths only, no
-        # REFFT_* tuning knobs.
         adsp = ":".join([f"{self.root}/lib", *self.extra_adsp_paths])
+        # Optional MODULE_PATH / arch for boards that need explicit skel (IQ-9075).
+        mod = os.environ.get("REFFT_HEXAGON_MODULE_PATH", "")
+        arch = os.environ.get("REFFT_HEXAGON_ARCH_VERSION", "")
+        extra = ""
+        if mod:
+            extra += f" REFFT_HEXAGON_MODULE_PATH={mod}"
+        if arch:
+            extra += f" REFFT_HEXAGON_ARCH_VERSION={arch}"
         return (
             f"cd {self.root} && "
             f"LD_LIBRARY_PATH={self.root}/lib "
-            f"ADSP_LIBRARY_PATH={adsp}"
+            f"ADSP_LIBRARY_PATH={adsp} "
+            f"DSP_LIBRARY_PATH={adsp}{extra}"
         )
-
     def run_cli(self, prompt: str, max_new_tokens: int, image: str | None,
                 sampler: str, warmup: str, device_id: int, timeout: int,
                 token_ids: list[int] | None = None) -> tuple[str, int]:
         # Pinned-length entries pass ids directly, which skips the tokenizer and
         # the chat template so the prefill length is exact.
+        # Device packages expose --prompt_token_ids (not --token_ids).
         prompt_args = (["--prompt_token_ids", ",".join(str(i) for i in token_ids)]
                        if token_ids else ["--prompt", shlex.quote(prompt)])
+        bin_name = os.environ.get("REFFT_HEXAGON_BIN", "./bin/refft-hexagon")
         args = [
-            "./bin/refft-hexagon", "cli",
+            bin_name, "cli",
             "--model", self.model_dir,
             "--backend", "hexagon",
             "--sampler", sampler,
@@ -433,6 +475,10 @@ def load_prompts(path: Path, kind: str) -> list[PromptSpec]:
 
 def bench_prompt(dev: Device, spec: PromptSpec, args: argparse.Namespace,
                  log_dir: Path) -> dict[str, Any]:
+    # Phone KPIs require an interactive (screen-on) power rail. Refresh before
+    # every prompt so a long sweep cannot drift into doze mid-suite.
+    if isinstance(dev.transport, AdbTransport):
+        dev.transport.ensure_display_awake()
     iters: list[dict[str, Any]] = []
     total = args.warmup_iters + args.iters
     for i in range(total):
@@ -874,6 +920,12 @@ def main(argv: list[str] | None = None) -> int:
         transport: Transport = SshTransport(host=args.ssh_host)
     else:
         transport = AdbTransport(adb=args.adb, serial=args.serial)
+        # Phone measurements are invalid with the panel off (NPU clocks / thermal
+        # policy drop). Free any stuck FastRPC client, then force the display on
+        # for the whole USB-powered session before the first sample.
+        transport.free_cdsp_clients()
+        transport.ensure_display_awake()
+        print("==> android: screen forced on (svc power stayon true)")
 
     dev = Device(
         transport=transport, root=args.device_root,

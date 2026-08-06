@@ -62,15 +62,34 @@ scripts/install.sh --force                   # re-download and re-push
 
 ### Targeting an arm64 Linux board
 
-`--target linux` installs over ssh instead of adb, picks the
+`TARGET_PLATFORM=linux` installs over ssh, picks the
 `refft-hexagon_ubuntu-arm64-v73` package, and adds the system FastRPC skel
-directories to `ADSP_LIBRARY_PATH`:
+directories to `ADSP_LIBRARY_PATH`.
+
+**Prefer on-device weights** (no HF download):
 
 ```bash
-scripts/install.sh --target linux --ssh-host ubuntu@10.0.0.5
-TARGET_PLATFORM=linux SSH_HOST=ubuntu@10.0.0.5 scripts/run_perf.sh
-TARGET_PLATFORM=linux SSH_HOST=ubuntu@10.0.0.5 scripts/run_tests.sh
+export TARGET_PLATFORM=linux
+export SSH_HOST=root@10.10.0.213          # IQ-9075 (primary re-test)
+export SSH_PASSWORD=oelinux123              # if needed
+export SKIP_DOWNLOAD=1
+# Prefer single-file RFTB (directory --model needs a fixed refft-hexagon):
+export DEVICE_ROOT=/var/refft_smolvlm2
+export DEVICE_MODEL_DIR=/var/refft_smolvlm2/SmolVLM2-500M-Video-Instruct-w4.packed.refft
+export DEVICE_ASSET_DIR=/var/refft_smolvlm2
+export REFFT_HEXAGON_MODULE_PATH=/librefft_hexagon_v73.so
+export REFFT_HEXAGON_ARCH_VERSION=73
+
+scripts/run_perf.sh --skip-vision   # regenerates perf.yaml
+scripts/run_cli.sh --prompt "Hello, who are you?"
 ```
+
+On lab **151** the bundle often lives at
+`/workspace/refinefuture-ai/SmolVLM2-500M-Video-Instruct-w4.refft` with
+runtime under `/workspace/refinefuture-ai/refft-hexagon`. Set
+`DEVICE_ROOT` / `DEVICE_MODEL_DIR` accordingly; ensure `libcdsprpc` is on
+`LD_LIBRARY_PATH` and prefer a **packed** `.refft` if the installed binary
+still rejects directory models.
 
 Device layout after install:
 

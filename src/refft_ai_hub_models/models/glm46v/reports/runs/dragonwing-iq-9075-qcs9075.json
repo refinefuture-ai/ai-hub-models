@@ -1,0 +1,985 @@
+{
+  "meta": {
+    "device": "Dragonwing IQ-9075 (QCS9075)",
+    "device_model": "QCS9075",
+    "soc": "QCS9075",
+    "os": "Qualcomm Linux Robotics Reference Distro with ROS(SOTA and SELinux enabled) (SELinux-enabled) (OTA-enabled) 2.0 (aarch64)",
+    "target": "linux",
+    "chipset": "qualcomm-qcs9075",
+    "hexagon_arch": "v73",
+    "runtime": "refft-hexagon (refft-hexagon_ubuntu-arm64-v73.tar.xz)",
+    "runtime_release": "v2026.07.26.00",
+    "model_package": "GLM-4.6V-Flash-W4DA16-PERF-p768.refft",
+    "model_repository": "refinefuture-ai/GLM-4.6V-Flash-REFFT",
+    "component": "GLM-4.6V-Flash",
+    "context_length": 128,
+    "date_utc": "2026-08-06T01:09:13Z",
+    "iterations": 2,
+    "warmup_iterations": 1
+  },
+  "configuration": {
+    "runtime_flags": {
+      "backend": "hexagon",
+      "sampler": "greedy",
+      "warmup": false,
+      "print_perf_metrics": true,
+      "runner_device_id": 0,
+      "max_new_tokens_by_prompt": true
+    },
+    "runtime_environment": {
+      "LD_LIBRARY_PATH": "<install>/lib:<install>",
+      "ADSP_LIBRARY_PATH": "<install>/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/",
+      "REFFT_HEXAGON_MODULE_PATH": "/librefft_hexagon_v73_rope.so",
+      "REFFT_HEXAGON_ARCH_VERSION": "73",
+      "REFFT_HEXAGON_MAX_PERFORMANCE_MODE": "1",
+      "refft_overrides": [
+        "REFFT_HEXAGON_MODULE_PATH (rope_safe_reint skel; soft_pair wrong first_token)",
+        "REFFT_HEXAGON_MAX_PERFORMANCE_MODE=1"
+      ]
+    },
+    "schedule": {
+      "note": "Correctness path for GLM-4.6V-Flash: interleaved partial RoPE (rotary_dim=64), right-pad prefill, lm_token_row=C_real-1, resident_window=1 on HtpRuntime. Not the first_token=220 speed A/B.",
+      "linear": "hmx dual-buffer WH-I4 MMA + DeepK (prefill and decode)",
+      "prefill_sdpa": "fused_fp16 (correctness)",
+      "decode_sdpa": "fused_fp16 + dequant_u8 (int8 KV)",
+      "lm_head": "DSP matvec_u8_i8 + argmax",
+      "attention": "GQA 32q/2kv, head_dim=128, partial_rotary_factor=0.5",
+      "power_mode": "max performance (REFFT_HEXAGON_MAX_PERFORMANCE_MODE=1)",
+      "rope": "interleaved partial; skel=rope_safe_reint",
+      "vision": "text-only pack (vision not in this serving artifact)"
+    },
+    "bundle": {
+      "quantization": "mixed W4/W8 per-channel (PCQ), fp16 activations (W4DA16-PERF)",
+      "layers": 40,
+      "kv_capacity_tokens": 128,
+      "prefill_programs": 1,
+      "prefill_chunk_tokens_optimal": 32,
+      "prefill_chunk_tokens_in_bundle": 32,
+      "prefill_chunk_note": "Verified gate uses C=32 single-shot prefill with right-pad short prompts; lm_token_row=C_real-1.",
+      "resident_window": 1,
+      "vision_on_dsp": false
+    },
+    "harness": {
+      "iterations_recorded": 2,
+      "warmup_iterations_discarded": 1,
+      "aggregation": "mean over recorded iterations",
+      "prompts": [
+        "prompts/text_prompts.json"
+      ]
+    },
+    "metrics_source": {
+      "note": "Every reported number comes from the runtime's own [metrics.genie.*] KPI lines (Genie-aligned). [visa_lm] first_token lines are recorded under runtime_internal.",
+      "tokens_per_second": "metrics.genie.query.kpis token_generation_rate",
+      "time_to_first_token_milliseconds": "metrics.genie.query.kpis time_to_first_token_ms",
+      "prefill_tokens_per_second": "metrics.genie.query.kpis prompt_processing_rate",
+      "prompt_tokens": "metrics.genie.query.kpis num_prompt_tokens",
+      "generated_tokens": "metrics.genie.query.kpis num_generated_tokens",
+      "end_to_end_milliseconds": "metrics.genie.query GenieDialog_query duration_ms",
+      "model_load_milliseconds": "metrics.genie.create GenieDialog_create init_time_ms"
+    },
+    "known_issues": [
+      {
+        "id": "soft-pair-wrong-first-token",
+        "summary": "librefft_hexagon_v73_soft_pair.so runs L40 but yields first_token=151361 (<|begin_of_box|>). Use rope_safe_reint for first_token=151350 (<think>)."
+      },
+      {
+        "id": "window2-mmap",
+        "summary": "HtpRuntime resident_window=2 dual weight map often fails FastRPC mmap on IQ-9075; serving export uses window=1."
+      },
+      {
+        "id": "tps-not-comparable-to-first-token-220",
+        "summary": "Historical ~8.9 tok/s used first_token=220 + ROTARY=0 + window=2 Python path. Correct 151350 path is ~4.5–5.5 tok/s."
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "gold_who_are_you",
+      "kind": "text",
+      "tags": [
+        "chat",
+        "identity",
+        "correctness",
+        "perf"
+      ],
+      "prompt": "Who are you?",
+      "image": null,
+      "max_new_tokens": 16,
+      "target_prefill_c": 32,
+      "iterations": [
+        {
+          "first_token_id": 151350,
+          "bundle": {
+            "layers": 40,
+            "kv_capacity": 128,
+            "prefill_programs": 1,
+            "vision_on_dsp": false
+          },
+          "prompt_tokens": 10,
+          "generated_tokens": 16,
+          "ttft_ms": 637.63,
+          "prefill_tokens_per_second": 15.68,
+          "decode_tokens_per_second": 4.52,
+          "decode_ms": 3319.83,
+          "mean_tpot_ms": 221.32,
+          "end_to_end_ms": 3957.46,
+          "model_init_ms": 10885.5,
+          "runtime_internal": {
+            "end_to_end_ms": 3957.46
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 10,
+              "total_output_tokens": 16
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 637.63,
+              "mean_tpot_ms": 221.32,
+              "mean_itl_ms": 221.32,
+              "mean_e2el_ms": 3957.46
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.25,
+              "output_throughput": 4.04,
+              "total_token_throughput": 6.57,
+              "decode_tps_from_tpot": 4.52
+            },
+            "runner": {
+              "prefill_ms": 637.63,
+              "decode_ms": 3319.83,
+              "total_generate_ms": 3957.46
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 10885.5
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 3957.46
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 10,
+              "prompt_processing_rate": 15.68,
+              "time_to_first_token_ms": 637.63,
+              "num_generated_tokens": 16,
+              "token_generation_rate": 4.52,
+              "token_generation_time_ms": 3319.83
+            }
+          },
+          "completion": "<think>用户现在需要回答“Who are you?”，首先分析用户的问题类型",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter0"
+        },
+        {
+          "first_token_id": 151350,
+          "bundle": {
+            "layers": 40,
+            "kv_capacity": 128,
+            "prefill_programs": 1,
+            "vision_on_dsp": false
+          },
+          "prompt_tokens": 10,
+          "generated_tokens": 16,
+          "ttft_ms": 638.86,
+          "prefill_tokens_per_second": 15.65,
+          "decode_tokens_per_second": 4.49,
+          "decode_ms": 3339.4,
+          "mean_tpot_ms": 222.63,
+          "end_to_end_ms": 3978.26,
+          "model_init_ms": 9132.41,
+          "runtime_internal": {
+            "end_to_end_ms": 3978.26
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 10,
+              "total_output_tokens": 16
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 638.86,
+              "mean_tpot_ms": 222.63,
+              "mean_itl_ms": 222.63,
+              "mean_e2el_ms": 3978.26
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.25,
+              "output_throughput": 4.02,
+              "total_token_throughput": 6.54,
+              "decode_tps_from_tpot": 4.49
+            },
+            "runner": {
+              "prefill_ms": 638.86,
+              "decode_ms": 3339.4,
+              "total_generate_ms": 3978.26
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 9132.41
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 3978.26
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 10,
+              "prompt_processing_rate": 15.65,
+              "time_to_first_token_ms": 638.86,
+              "num_generated_tokens": 16,
+              "token_generation_rate": 4.49,
+              "token_generation_time_ms": 3339.4
+            }
+          },
+          "completion": "<think>用户现在需要回答“Who are you?”，首先分析用户的问题类型",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
+        }
+      ],
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 10,
+      "generated_tokens": 16,
+      "first_token_id": 151350,
+      "completion": "<think>用户现在需要回答“Who are you?”，首先分析用户的问题类型",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 638.245,
+      "ttft_ms_min": 637.63,
+      "ttft_ms_max": 638.86,
+      "prefill_tokens_per_second_mean": 15.665,
+      "prefill_tokens_per_second_min": 15.65,
+      "prefill_tokens_per_second_max": 15.68,
+      "decode_tokens_per_second_mean": 4.505,
+      "decode_tokens_per_second_min": 4.49,
+      "decode_tokens_per_second_max": 4.52,
+      "tpot_ms_mean": 221.975,
+      "tpot_ms_min": 221.32,
+      "tpot_ms_max": 222.63,
+      "end_to_end_ms_mean": 3967.86,
+      "end_to_end_ms_min": 3957.46,
+      "end_to_end_ms_max": 3978.26,
+      "model_init_ms_mean": 10008.955,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 10,
+          "total_output_tokens": 16
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 638.245,
+          "mean_tpot_ms": 221.975,
+          "mean_itl_ms": 221.975,
+          "mean_e2el_ms": 3967.86
+        },
+        "vllm.throughput": {
+          "request_throughput": 0.25,
+          "output_throughput": 4.03,
+          "total_token_throughput": 6.555,
+          "decode_tps_from_tpot": 4.505
+        },
+        "runner": {
+          "prefill_ms": 638.245,
+          "decode_ms": 3329.615,
+          "total_generate_ms": 3967.86
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 10008.955
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 3967.86
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 10,
+          "prompt_processing_rate": 15.665,
+          "time_to_first_token_ms": 638.245,
+          "num_generated_tokens": 16,
+          "token_generation_rate": 4.505,
+          "token_generation_time_ms": 3329.615
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 3967.86
+      }
+    },
+    {
+      "id": "chat_short",
+      "kind": "text",
+      "tags": [
+        "chat",
+        "identity",
+        "perf"
+      ],
+      "prompt": "Who are you?",
+      "image": null,
+      "max_new_tokens": 16,
+      "target_prefill_c": 32,
+      "iterations": [
+        {
+          "first_token_id": 151350,
+          "bundle": {
+            "layers": 40,
+            "kv_capacity": 128,
+            "prefill_programs": 1,
+            "vision_on_dsp": false
+          },
+          "prompt_tokens": 10,
+          "generated_tokens": 16,
+          "ttft_ms": 635.17,
+          "prefill_tokens_per_second": 15.74,
+          "decode_tokens_per_second": 4.49,
+          "decode_ms": 3338.97,
+          "mean_tpot_ms": 222.6,
+          "end_to_end_ms": 3974.14,
+          "model_init_ms": 9364.42,
+          "runtime_internal": {
+            "end_to_end_ms": 3974.14
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 10,
+              "total_output_tokens": 16
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 635.17,
+              "mean_tpot_ms": 222.6,
+              "mean_itl_ms": 222.6,
+              "mean_e2el_ms": 3974.14
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.25,
+              "output_throughput": 4.03,
+              "total_token_throughput": 6.54,
+              "decode_tps_from_tpot": 4.49
+            },
+            "runner": {
+              "prefill_ms": 635.17,
+              "decode_ms": 3338.97,
+              "total_generate_ms": 3974.14
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 9364.42
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 3974.14
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 10,
+              "prompt_processing_rate": 15.74,
+              "time_to_first_token_ms": 635.17,
+              "num_generated_tokens": 16,
+              "token_generation_rate": 4.49,
+              "token_generation_time_ms": 3338.97
+            }
+          },
+          "completion": "<think>用户现在需要回答“Who are you?”，首先分析用户的问题类型",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter0"
+        },
+        {
+          "first_token_id": 151350,
+          "bundle": {
+            "layers": 40,
+            "kv_capacity": 128,
+            "prefill_programs": 1,
+            "vision_on_dsp": false
+          },
+          "prompt_tokens": 10,
+          "generated_tokens": 16,
+          "ttft_ms": 634.41,
+          "prefill_tokens_per_second": 15.76,
+          "decode_tokens_per_second": 4.51,
+          "decode_ms": 3328.16,
+          "mean_tpot_ms": 221.88,
+          "end_to_end_ms": 3962.57,
+          "model_init_ms": 8786.36,
+          "runtime_internal": {
+            "end_to_end_ms": 3962.57
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 10,
+              "total_output_tokens": 16
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 634.41,
+              "mean_tpot_ms": 221.88,
+              "mean_itl_ms": 221.88,
+              "mean_e2el_ms": 3962.57
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.25,
+              "output_throughput": 4.04,
+              "total_token_throughput": 6.56,
+              "decode_tps_from_tpot": 4.51
+            },
+            "runner": {
+              "prefill_ms": 634.41,
+              "decode_ms": 3328.16,
+              "total_generate_ms": 3962.57
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 8786.36
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 3962.57
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 10,
+              "prompt_processing_rate": 15.76,
+              "time_to_first_token_ms": 634.41,
+              "num_generated_tokens": 16,
+              "token_generation_rate": 4.51,
+              "token_generation_time_ms": 3328.16
+            }
+          },
+          "completion": "<think>用户现在需要回答“Who are you?”，首先分析用户的问题类型",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
+        }
+      ],
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 10,
+      "generated_tokens": 16,
+      "first_token_id": 151350,
+      "completion": "<think>用户现在需要回答“Who are you?”，首先分析用户的问题类型",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 634.79,
+      "ttft_ms_min": 634.41,
+      "ttft_ms_max": 635.17,
+      "prefill_tokens_per_second_mean": 15.75,
+      "prefill_tokens_per_second_min": 15.74,
+      "prefill_tokens_per_second_max": 15.76,
+      "decode_tokens_per_second_mean": 4.5,
+      "decode_tokens_per_second_min": 4.49,
+      "decode_tokens_per_second_max": 4.51,
+      "tpot_ms_mean": 222.24,
+      "tpot_ms_min": 221.88,
+      "tpot_ms_max": 222.6,
+      "end_to_end_ms_mean": 3968.355,
+      "end_to_end_ms_min": 3962.57,
+      "end_to_end_ms_max": 3974.14,
+      "model_init_ms_mean": 9075.39,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 10,
+          "total_output_tokens": 16
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 634.79,
+          "mean_tpot_ms": 222.24,
+          "mean_itl_ms": 222.24,
+          "mean_e2el_ms": 3968.355
+        },
+        "vllm.throughput": {
+          "request_throughput": 0.25,
+          "output_throughput": 4.035,
+          "total_token_throughput": 6.55,
+          "decode_tps_from_tpot": 4.5
+        },
+        "runner": {
+          "prefill_ms": 634.79,
+          "decode_ms": 3333.565,
+          "total_generate_ms": 3968.355
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 9075.39
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 3968.355
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 10,
+          "prompt_processing_rate": 15.75,
+          "time_to_first_token_ms": 634.79,
+          "num_generated_tokens": 16,
+          "token_generation_rate": 4.5,
+          "token_generation_time_ms": 3333.565
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 3968.355
+      }
+    },
+    {
+      "id": "chat_qa_short",
+      "kind": "text",
+      "tags": [
+        "chat",
+        "instruction",
+        "perf"
+      ],
+      "prompt": "What is an NPU? One short sentence.",
+      "image": null,
+      "max_new_tokens": 24,
+      "target_prefill_c": 32,
+      "iterations": [
+        {
+          "first_token_id": 55798,
+          "bundle": {
+            "layers": 40,
+            "kv_capacity": 128,
+            "prefill_programs": 1,
+            "vision_on_dsp": false
+          },
+          "prompt_tokens": 16,
+          "generated_tokens": 24,
+          "ttft_ms": 635.75,
+          "prefill_tokens_per_second": 25.17,
+          "decode_tokens_per_second": 4.46,
+          "decode_ms": 5161.44,
+          "mean_tpot_ms": 224.41,
+          "end_to_end_ms": 5797.2,
+          "model_init_ms": 9424.21,
+          "runtime_internal": {
+            "end_to_end_ms": 5797.2
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 16,
+              "total_output_tokens": 24
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 635.75,
+              "mean_tpot_ms": 224.41,
+              "mean_itl_ms": 224.41,
+              "mean_e2el_ms": 5797.2
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.17,
+              "output_throughput": 4.14,
+              "total_token_throughput": 6.9,
+              "decode_tps_from_tpot": 4.46
+            },
+            "runner": {
+              "prefill_ms": 635.75,
+              "decode_ms": 5161.44,
+              "total_generate_ms": 5797.2
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 9424.21
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 5797.2
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 16,
+              "prompt_processing_rate": 25.17,
+              "time_to_first_token_ms": 635.75,
+              "num_generated_tokens": 24,
+              "token_generation_rate": 4.46,
+              "token_generation_time_ms": 5161.44
+            }
+          },
+          "completion": "** <think>用户现在需要回答“What is an NPU? One short sentence.”首先得明确NPU的定义。",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter0"
+        },
+        {
+          "first_token_id": 55798,
+          "bundle": {
+            "layers": 40,
+            "kv_capacity": 128,
+            "prefill_programs": 1,
+            "vision_on_dsp": false
+          },
+          "prompt_tokens": 16,
+          "generated_tokens": 24,
+          "ttft_ms": 633.33,
+          "prefill_tokens_per_second": 25.26,
+          "decode_tokens_per_second": 4.44,
+          "decode_ms": 5175.78,
+          "mean_tpot_ms": 225.03,
+          "end_to_end_ms": 5809.1,
+          "model_init_ms": 9495.95,
+          "runtime_internal": {
+            "end_to_end_ms": 5809.1
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 16,
+              "total_output_tokens": 24
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 633.33,
+              "mean_tpot_ms": 225.03,
+              "mean_itl_ms": 225.03,
+              "mean_e2el_ms": 5809.1
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.17,
+              "output_throughput": 4.13,
+              "total_token_throughput": 6.89,
+              "decode_tps_from_tpot": 4.44
+            },
+            "runner": {
+              "prefill_ms": 633.33,
+              "decode_ms": 5175.78,
+              "total_generate_ms": 5809.1
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 9495.95
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 5809.1
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 16,
+              "prompt_processing_rate": 25.26,
+              "time_to_first_token_ms": 633.33,
+              "num_generated_tokens": 24,
+              "token_generation_rate": 4.44,
+              "token_generation_time_ms": 5175.78
+            }
+          },
+          "completion": "** <think>用户现在需要回答“What is an NPU? One short sentence.”首先得明确NPU的定义。",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
+        }
+      ],
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 16,
+      "generated_tokens": 24,
+      "first_token_id": 55798,
+      "completion": "** <think>用户现在需要回答“What is an NPU? One short sentence.”首先得明确NPU的定义。",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 634.54,
+      "ttft_ms_min": 633.33,
+      "ttft_ms_max": 635.75,
+      "prefill_tokens_per_second_mean": 25.215,
+      "prefill_tokens_per_second_min": 25.17,
+      "prefill_tokens_per_second_max": 25.26,
+      "decode_tokens_per_second_mean": 4.45,
+      "decode_tokens_per_second_min": 4.44,
+      "decode_tokens_per_second_max": 4.46,
+      "tpot_ms_mean": 224.72,
+      "tpot_ms_min": 224.41,
+      "tpot_ms_max": 225.03,
+      "end_to_end_ms_mean": 5803.15,
+      "end_to_end_ms_min": 5797.2,
+      "end_to_end_ms_max": 5809.1,
+      "model_init_ms_mean": 9460.08,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 16,
+          "total_output_tokens": 24
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 634.54,
+          "mean_tpot_ms": 224.72,
+          "mean_itl_ms": 224.72,
+          "mean_e2el_ms": 5803.15
+        },
+        "vllm.throughput": {
+          "request_throughput": 0.17,
+          "output_throughput": 4.135,
+          "total_token_throughput": 6.895,
+          "decode_tps_from_tpot": 4.45
+        },
+        "runner": {
+          "prefill_ms": 634.54,
+          "decode_ms": 5168.61,
+          "total_generate_ms": 5803.15
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 9460.08
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 5803.15
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 16,
+          "prompt_processing_rate": 25.215,
+          "time_to_first_token_ms": 634.54,
+          "num_generated_tokens": 24,
+          "token_generation_rate": 4.45,
+          "token_generation_time_ms": 5168.61
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 5803.15
+      }
+    },
+    {
+      "id": "reasoning_medium",
+      "kind": "text",
+      "tags": [
+        "reasoning",
+        "perf"
+      ],
+      "prompt": "Why can 4-bit weights speed decode? Two short sentences.",
+      "image": null,
+      "max_new_tokens": 24,
+      "target_prefill_c": 32,
+      "iterations": [
+        {
+          "first_token_id": 387,
+          "bundle": {
+            "layers": 40,
+            "kv_capacity": 128,
+            "prefill_programs": 1,
+            "vision_on_dsp": false
+          },
+          "prompt_tokens": 19,
+          "generated_tokens": 24,
+          "ttft_ms": 637.4,
+          "prefill_tokens_per_second": 29.81,
+          "decode_tokens_per_second": 4.41,
+          "decode_ms": 5211.54,
+          "mean_tpot_ms": 226.59,
+          "end_to_end_ms": 5848.94,
+          "model_init_ms": 10272.12,
+          "runtime_internal": {
+            "end_to_end_ms": 5848.94
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 19,
+              "total_output_tokens": 24
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 637.4,
+              "mean_tpot_ms": 226.59,
+              "mean_itl_ms": 226.59,
+              "mean_e2el_ms": 5848.94
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.17,
+              "output_throughput": 4.1,
+              "total_token_throughput": 7.35,
+              "decode_tps_from_tpot": 4.41
+            },
+            "runner": {
+              "prefill_ms": 637.4,
+              "decode_ms": 5211.54,
+              "total_generate_ms": 5848.94
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 10272.12
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 5848.94
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 19,
+              "prompt_processing_rate": 29.81,
+              "time_to_first_token_ms": 637.4,
+              "num_generated_tokens": 24,
+              "token_generation_rate": 4.41,
+              "token_generation_time_ms": 5211.54
+            }
+          },
+          "completion": "be a little bit more specific about the question.</think> <think>The user wants to know why weights in the `e",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter0"
+        },
+        {
+          "first_token_id": 387,
+          "bundle": {
+            "layers": 40,
+            "kv_capacity": 128,
+            "prefill_programs": 1,
+            "vision_on_dsp": false
+          },
+          "prompt_tokens": 19,
+          "generated_tokens": 24,
+          "ttft_ms": 638.08,
+          "prefill_tokens_per_second": 29.78,
+          "decode_tokens_per_second": 4.39,
+          "decode_ms": 5240.06,
+          "mean_tpot_ms": 227.83,
+          "end_to_end_ms": 5878.14,
+          "model_init_ms": 9885.67,
+          "runtime_internal": {
+            "end_to_end_ms": 5878.14
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 19,
+              "total_output_tokens": 24
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 638.08,
+              "mean_tpot_ms": 227.83,
+              "mean_itl_ms": 227.83,
+              "mean_e2el_ms": 5878.14
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.17,
+              "output_throughput": 4.08,
+              "total_token_throughput": 7.32,
+              "decode_tps_from_tpot": 4.39
+            },
+            "runner": {
+              "prefill_ms": 638.08,
+              "decode_ms": 5240.06,
+              "total_generate_ms": 5878.14
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 9885.67
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 5878.14
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 19,
+              "prompt_processing_rate": 29.78,
+              "time_to_first_token_ms": 638.08,
+              "num_generated_tokens": 24,
+              "token_generation_rate": 4.39,
+              "token_generation_time_ms": 5240.06
+            }
+          },
+          "completion": "be a little bit more specific about the question.</think> <think>The user wants to know why weights in the `e",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
+        }
+      ],
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 19,
+      "generated_tokens": 24,
+      "first_token_id": 387,
+      "completion": "be a little bit more specific about the question.</think> <think>The user wants to know why weights in the `e",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 637.74,
+      "ttft_ms_min": 637.4,
+      "ttft_ms_max": 638.08,
+      "prefill_tokens_per_second_mean": 29.795,
+      "prefill_tokens_per_second_min": 29.78,
+      "prefill_tokens_per_second_max": 29.81,
+      "decode_tokens_per_second_mean": 4.4,
+      "decode_tokens_per_second_min": 4.39,
+      "decode_tokens_per_second_max": 4.41,
+      "tpot_ms_mean": 227.21,
+      "tpot_ms_min": 226.59,
+      "tpot_ms_max": 227.83,
+      "end_to_end_ms_mean": 5863.54,
+      "end_to_end_ms_min": 5848.94,
+      "end_to_end_ms_max": 5878.14,
+      "model_init_ms_mean": 10078.895,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 19,
+          "total_output_tokens": 24
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 637.74,
+          "mean_tpot_ms": 227.21,
+          "mean_itl_ms": 227.21,
+          "mean_e2el_ms": 5863.54
+        },
+        "vllm.throughput": {
+          "request_throughput": 0.17,
+          "output_throughput": 4.09,
+          "total_token_throughput": 7.335,
+          "decode_tps_from_tpot": 4.4
+        },
+        "runner": {
+          "prefill_ms": 637.74,
+          "decode_ms": 5225.8,
+          "total_generate_ms": 5863.54
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 10078.895
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 5863.54
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 19,
+          "prompt_processing_rate": 29.795,
+          "time_to_first_token_ms": 637.74,
+          "num_generated_tokens": 24,
+          "token_generation_rate": 4.4,
+          "token_generation_time_ms": 5225.8
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 5863.54
+      }
+    }
+  ]
+}

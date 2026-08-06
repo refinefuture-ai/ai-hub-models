@@ -207,15 +207,35 @@ smoke() {
 
 main() {
   log "refft.cpp ${REFFT_TAG} / ${HEXAGON_VERSION} -> SmolVLM2 (${MODEL_PKG})"
-  if [[ "${SKIP_RUNTIME}" -eq 0 ]]; then
-    download_runtime
-    push_runtime
+  info "SKIP_DOWNLOAD=${SKIP_DOWNLOAD:-0} TARGET=${TARGET_PLATFORM} SSH_HOST=${SSH_HOST:-}"
+  if [[ "${SKIP_DOWNLOAD:-0}" == "1" ]]; then
+    log "Skip downloads; verify on-device assets at ${DEVICE_MODEL_DIR}"
+    require_device
+    if [[ "${SKIP_RUNTIME}" -eq 0 ]]; then
+      if [[ -d "${RUNTIME_DIR}/bin" ]]; then
+        push_runtime
+      else
+        warn "no local RUNTIME_DIR=${RUNTIME_DIR}; keep device runtime as-is"
+      fi
+    fi
+    if [[ "${SKIP_MODEL}" -eq 0 ]]; then
+      dev_shell "[ -f ${DEVICE_MODEL_DIR}/serving_manifest.json ] || [ -f ${DEVICE_MODEL_DIR}/metadata.json ]" \
+        || die "bundle missing on device: ${DEVICE_MODEL_DIR} (set DEVICE_MODEL_DIR or SKIP_DOWNLOAD=0)"
+      info "device bundle: ${DEVICE_MODEL_DIR}"
+    fi
+  else
+    if [[ "${SKIP_RUNTIME}" -eq 0 ]]; then
+      download_runtime
+      push_runtime
+    fi
+    if [[ "${SKIP_MODEL}" -eq 0 ]]; then
+      download_bundle
+      push_bundle
+    fi
   fi
-  if [[ "${SKIP_MODEL}" -eq 0 ]]; then
-    download_bundle
-    push_bundle
+  if [[ "${TARGET_PLATFORM}" == "android" ]] || [[ "${SKIP_DOWNLOAD:-0}" != "1" ]]; then
+    push_assets || warn "asset push skipped"
   fi
-  push_assets
   smoke
   log "Installation complete"
   info "run a prompt:   scripts/run_cli.sh --prompt 'Hello, who are you?'"

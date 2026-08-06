@@ -30,11 +30,10 @@ done
 
 require_device
 
-dev_shell "[ -f ${DEVICE_ROOT}/bin/refft-hexagon ]" \
+dev_shell "[ -f ${DEVICE_ROOT}/bin/refft-hexagon ] || [ -x ${DEVICE_ROOT}/refft-hexagon ]" \
   || die "runtime missing on device; run scripts/install.sh"
-dev_shell "[ -f ${DEVICE_MODEL_DIR}/serving_manifest.json ]" \
-  || die "serving bundle missing on device; run scripts/install.sh"
-
+dev_shell "[ -f ${DEVICE_MODEL_DIR}/serving_manifest.json ] || [ -f ${DEVICE_MODEL_DIR} ]" \
+  || die "serving bundle missing on device: ${DEVICE_MODEL_DIR}"
 log "Testing SmolVLM2 on $(device_model) / $(device_soc)"
 
 export_android_serial

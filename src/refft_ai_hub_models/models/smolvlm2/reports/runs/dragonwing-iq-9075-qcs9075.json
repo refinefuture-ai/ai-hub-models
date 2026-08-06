@@ -3,7 +3,7 @@
     "device": "Dragonwing IQ-9075 (QCS9075)",
     "device_model": "QCS9075",
     "soc": "QCS9075",
-    "os": "Ubuntu 24.04.3 LTS (aarch64)",
+    "os": "Qualcomm Linux Robotics Reference Distro with ROS(SOTA and SELinux enabled) (SELinux-enabled) (OTA-enabled) 2.0 (aarch64)",
     "target": "linux",
     "chipset": "qualcomm-qcs9075",
     "hexagon_arch": "v73",
@@ -13,12 +13,9 @@
     "model_repository": "refinefuture-ai/SmolVLM2-500M-Video-Instruct-REFFT",
     "component": "SmolVLM2-500M-Video-Instruct",
     "context_length": 4096,
-    "date_utc": "2026-07-27T07:01:54Z",
-    "iterations": 1,
-    "warmup_iterations": 0,
-    "status": "blocked",
-    "reason": "refft_cli error: basic_string::_M_create",
-    "diagnosis": "refft::app::ResolveLmApplicationComponentDefaults passes the --model serving-bundle directory straight to refft::utils::ReadTextFileOnce, which sizes a std::string from a directory handle and throws std::length_error. Confirmed under gdb (breakpoint on ReadTextFileOnce shows the bundle directory as its argument) and with strace (openat of the bundle directory immediately before the throw). It happens during shared CLI/server component resolution, before any model or DSP work, and affects both `cli` and `serve`; passing --prompt_token_ids, explicit --tokenizer/--preprocessor/--postprocessor, or a different tokenizer_dir does not avoid it. The same release's android-aarch64 package loads the same bundle fine, so this is a per-platform build divergence, not a bundle problem."
+    "date_utc": "2026-08-06T01:26:44Z",
+    "iterations": 2,
+    "warmup_iterations": 1
   },
   "configuration": {
     "runtime_flags": {
@@ -31,8 +28,10 @@
     },
     "runtime_environment": {
       "LD_LIBRARY_PATH": "<install>/lib",
-      "ADSP_LIBRARY_PATH": "<install>/lib",
-      "refft_overrides": []
+      "ADSP_LIBRARY_PATH": "<install>/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/",
+      "REFFT_HEXAGON_MODULE_PATH": "/librefft_hexagon_v73.so",
+      "REFFT_HEXAGON_ARCH_VERSION": "73",
+      "note": "Measured with host-built refft-hexagon + packed RFTB on IQ-9075; weights not re-downloaded."
     },
     "schedule": {
       "note": "refft production rule: unset REFFT_* is the device-calibrated optimum; every REFFT_* knob is A/B-only and none is set here.",
@@ -58,8 +57,8 @@
       "image_size": 512
     },
     "harness": {
-      "iterations_recorded": 1,
-      "warmup_iterations_discarded": 0,
+      "iterations_recorded": 2,
+      "warmup_iterations_discarded": 1,
       "aggregation": "mean over recorded iterations",
       "prompts": [
         "prompts/text_prompts.json",
@@ -78,19 +77,25 @@
     },
     "known_issues": [
       {
-        "id": "segfault-on-exit",
-        "release": "v2026.07.26.00",
-        "summary": "refft-hexagon exits with signal 11 (shell exit code 139) after generation completes. All output and all [metrics.genie.*] lines are emitted before the crash, so the measurements are unaffected, but the process exit status cannot be used as a success signal.",
-        "observed_exit_code": 139
-      },
-      {
-        "id": "prefill-c128-slow",
-        "release": "v2026.07.26.00",
-        "summary": "The C=128 prefill program is roughly four times slower per token than every neighbouring program (C=64/96/192/256 all land around 1100 tok/s, C=128 around 290 tok/s). Because the multi-chunk ladder replays 128-token chunks, every prompt longer than C=256 inherits the slow program. Exporting the ladder at chunk=64 would avoid it.",
+        "id": "multi-chunk-right-pad-no-c384",
+        "summary": "Prompts longer than max single-shot C (256) are right-padded toward multi-chunk but this runtime/bundle pairing failed for C=374\u2192384 (no matching prefill). Use single-shot programs only until multi-chunk is re-exported for this binary.",
         "affected_prompt_ids": [
-          "quantization_qa_long",
           "multi_chunk_prefill"
         ]
+      },
+      {
+        "id": "vision-encoder-aee-on-iq9075-this-skel",
+        "summary": "Vision DSP encoder launch returned AEE op=64 (0x56530003) on IQ-9075 with the skel staged for this re-test. Text path is OK. Re-validate vision with a smol-matched HTP skel.",
+        "affected_prompt_ids": [
+          "vision_describe",
+          "vision_colors",
+          "vision_shapes",
+          "vision_long_question"
+        ]
+      },
+      {
+        "id": "prefer-packed-rftb-on-linux",
+        "summary": "Older refft-hexagon builds threw basic_string::_M_create on directory --model. Use single-file RFTB or a fixed binary that accepts directory bundles."
       }
     ]
   },
@@ -109,15 +114,199 @@
       "target_prefill_c": 14,
       "iterations": [
         {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
+          "prompt_tokens": 14,
+          "generated_tokens": 32,
+          "ttft_ms": 32.76,
+          "prefill_tokens_per_second": 427.41,
+          "decode_tokens_per_second": 47.36,
+          "decode_ms": 654.59,
+          "mean_tpot_ms": 21.12,
+          "end_to_end_ms": 687.35,
+          "model_init_ms": 341.19,
+          "runtime_internal": {
+            "end_to_end_ms": 687.35
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 14,
+              "total_output_tokens": 32
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 32.76,
+              "mean_tpot_ms": 21.12,
+              "mean_itl_ms": 21.12,
+              "mean_e2el_ms": 687.35
+            },
+            "vllm.throughput": {
+              "request_throughput": 1.45,
+              "output_throughput": 46.56,
+              "total_token_throughput": 66.92,
+              "decode_tps_from_tpot": 47.36
+            },
+            "runner": {
+              "prefill_ms": 32.76,
+              "decode_ms": 654.59,
+              "total_generate_ms": 687.35
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 341.19
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 687.35
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 14,
+              "prompt_processing_rate": 427.41,
+              "time_to_first_token_ms": 32.76,
+              "num_generated_tokens": 32,
+              "token_generation_rate": 47.36,
+              "token_generation_time_ms": 654.59
+            }
+          },
+          "completion": "I am a digital avatar, a creation of the internet's collective imagination. I exist solely within the virtual realm, where I can interact with you in real time",
+          "ok": true,
+          "returncode": 0,
           "label": "iter0"
+        },
+        {
+          "prompt_tokens": 14,
+          "generated_tokens": 32,
+          "ttft_ms": 32.84,
+          "prefill_tokens_per_second": 426.35,
+          "decode_tokens_per_second": 48.25,
+          "decode_ms": 642.46,
+          "mean_tpot_ms": 20.72,
+          "end_to_end_ms": 675.3,
+          "model_init_ms": 342.73,
+          "runtime_internal": {
+            "end_to_end_ms": 675.3
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 14,
+              "total_output_tokens": 32
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 32.84,
+              "mean_tpot_ms": 20.72,
+              "mean_itl_ms": 20.72,
+              "mean_e2el_ms": 675.3
+            },
+            "vllm.throughput": {
+              "request_throughput": 1.48,
+              "output_throughput": 47.39,
+              "total_token_throughput": 68.12,
+              "decode_tps_from_tpot": 48.25
+            },
+            "runner": {
+              "prefill_ms": 32.84,
+              "decode_ms": 642.46,
+              "total_generate_ms": 675.3
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 342.73
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 675.3
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 14,
+              "prompt_processing_rate": 426.35,
+              "time_to_first_token_ms": 32.84,
+              "num_generated_tokens": 32,
+              "token_generation_rate": 48.25,
+              "token_generation_time_ms": 642.46
+            }
+          },
+          "completion": "I am a digital avatar, a creation of the internet's collective imagination. I exist solely within the virtual realm, where I can interact with you in real time",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
         }
       ],
-      "ok": false
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 14,
+      "generated_tokens": 32,
+      "first_token_id": null,
+      "completion": "I am a digital avatar, a creation of the internet's collective imagination. I exist solely within the virtual realm, where I can interact with you in real time",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 32.8,
+      "ttft_ms_min": 32.76,
+      "ttft_ms_max": 32.84,
+      "prefill_tokens_per_second_mean": 426.88,
+      "prefill_tokens_per_second_min": 426.35,
+      "prefill_tokens_per_second_max": 427.41,
+      "decode_tokens_per_second_mean": 47.805,
+      "decode_tokens_per_second_min": 47.36,
+      "decode_tokens_per_second_max": 48.25,
+      "tpot_ms_mean": 20.92,
+      "tpot_ms_min": 20.72,
+      "tpot_ms_max": 21.12,
+      "end_to_end_ms_mean": 681.325,
+      "end_to_end_ms_min": 675.3,
+      "end_to_end_ms_max": 687.35,
+      "model_init_ms_mean": 341.96,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 14,
+          "total_output_tokens": 32
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 32.8,
+          "mean_tpot_ms": 20.92,
+          "mean_itl_ms": 20.92,
+          "mean_e2el_ms": 681.325
+        },
+        "vllm.throughput": {
+          "request_throughput": 1.465,
+          "output_throughput": 46.975,
+          "total_token_throughput": 67.52,
+          "decode_tps_from_tpot": 47.805
+        },
+        "runner": {
+          "prefill_ms": 32.8,
+          "decode_ms": 648.525,
+          "total_generate_ms": 681.325
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 341.96
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 681.325
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 14,
+          "prompt_processing_rate": 426.88,
+          "time_to_first_token_ms": 32.8,
+          "num_generated_tokens": 32,
+          "token_generation_rate": 47.805,
+          "token_generation_time_ms": 648.525
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 681.325
+      }
     },
     {
       "id": "prefill_peak_c64",
@@ -132,15 +321,199 @@
       "target_prefill_c": 64,
       "iterations": [
         {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
+          "prompt_tokens": 64,
+          "generated_tokens": 16,
+          "ttft_ms": 62.78,
+          "prefill_tokens_per_second": 1019.43,
+          "decode_tokens_per_second": 45.12,
+          "decode_ms": 332.48,
+          "mean_tpot_ms": 22.17,
+          "end_to_end_ms": 395.26,
+          "model_init_ms": 338.86,
+          "runtime_internal": {
+            "end_to_end_ms": 395.26
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 64,
+              "total_output_tokens": 16
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 62.78,
+              "mean_tpot_ms": 22.17,
+              "mean_itl_ms": 22.17,
+              "mean_e2el_ms": 395.26
+            },
+            "vllm.throughput": {
+              "request_throughput": 2.53,
+              "output_throughput": 40.48,
+              "total_token_throughput": 202.4,
+              "decode_tps_from_tpot": 45.12
+            },
+            "runner": {
+              "prefill_ms": 62.78,
+              "decode_ms": 332.48,
+              "total_generate_ms": 395.26
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 338.86
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 395.26
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 64,
+              "prompt_processing_rate": 1019.43,
+              "time_to_first_token_ms": 62.78,
+              "num_generated_tokens": 16,
+              "token_generation_rate": 45.12,
+              "token_generation_time_ms": 332.48
+            }
+          },
+          "completion": "To keep the key value cache in on-chip memory is to ensure that it",
+          "ok": true,
+          "returncode": 0,
           "label": "iter0"
+        },
+        {
+          "prompt_tokens": 64,
+          "generated_tokens": 16,
+          "ttft_ms": 65.96,
+          "prefill_tokens_per_second": 970.34,
+          "decode_tokens_per_second": 44.44,
+          "decode_ms": 337.54,
+          "mean_tpot_ms": 22.5,
+          "end_to_end_ms": 403.49,
+          "model_init_ms": 332.78,
+          "runtime_internal": {
+            "end_to_end_ms": 403.49
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 64,
+              "total_output_tokens": 16
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 65.96,
+              "mean_tpot_ms": 22.5,
+              "mean_itl_ms": 22.5,
+              "mean_e2el_ms": 403.49
+            },
+            "vllm.throughput": {
+              "request_throughput": 2.48,
+              "output_throughput": 39.65,
+              "total_token_throughput": 198.27,
+              "decode_tps_from_tpot": 44.44
+            },
+            "runner": {
+              "prefill_ms": 65.96,
+              "decode_ms": 337.54,
+              "total_generate_ms": 403.49
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 332.78
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 403.49
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 64,
+              "prompt_processing_rate": 970.34,
+              "time_to_first_token_ms": 65.96,
+              "num_generated_tokens": 16,
+              "token_generation_rate": 44.44,
+              "token_generation_time_ms": 337.54
+            }
+          },
+          "completion": "To keep the key value cache in on-chip memory is to ensure that it",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
         }
       ],
-      "ok": false
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 64,
+      "generated_tokens": 16,
+      "first_token_id": null,
+      "completion": "To keep the key value cache in on-chip memory is to ensure that it",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 64.37,
+      "ttft_ms_min": 62.78,
+      "ttft_ms_max": 65.96,
+      "prefill_tokens_per_second_mean": 994.885,
+      "prefill_tokens_per_second_min": 970.34,
+      "prefill_tokens_per_second_max": 1019.43,
+      "decode_tokens_per_second_mean": 44.78,
+      "decode_tokens_per_second_min": 44.44,
+      "decode_tokens_per_second_max": 45.12,
+      "tpot_ms_mean": 22.335,
+      "tpot_ms_min": 22.17,
+      "tpot_ms_max": 22.5,
+      "end_to_end_ms_mean": 399.375,
+      "end_to_end_ms_min": 395.26,
+      "end_to_end_ms_max": 403.49,
+      "model_init_ms_mean": 335.82,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 64,
+          "total_output_tokens": 16
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 64.37,
+          "mean_tpot_ms": 22.335,
+          "mean_itl_ms": 22.335,
+          "mean_e2el_ms": 399.375
+        },
+        "vllm.throughput": {
+          "request_throughput": 2.505,
+          "output_throughput": 40.065,
+          "total_token_throughput": 200.335,
+          "decode_tps_from_tpot": 44.78
+        },
+        "runner": {
+          "prefill_ms": 64.37,
+          "decode_ms": 335.01,
+          "total_generate_ms": 399.375
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 335.82
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 399.375
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 64,
+          "prompt_processing_rate": 994.885,
+          "time_to_first_token_ms": 64.37,
+          "num_generated_tokens": 16,
+          "token_generation_rate": 44.78,
+          "token_generation_time_ms": 335.01
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 399.375
+      }
     },
     {
       "id": "chat_qa_short",
@@ -156,15 +529,199 @@
       "target_prefill_c": 64,
       "iterations": [
         {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
+          "prompt_tokens": 43,
+          "generated_tokens": 32,
+          "ttft_ms": 65.98,
+          "prefill_tokens_per_second": 651.67,
+          "decode_tokens_per_second": 44.12,
+          "decode_ms": 702.6,
+          "mean_tpot_ms": 22.66,
+          "end_to_end_ms": 768.58,
+          "model_init_ms": 344.69,
+          "runtime_internal": {
+            "end_to_end_ms": 768.58
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 43,
+              "total_output_tokens": 32
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 65.98,
+              "mean_tpot_ms": 22.66,
+              "mean_itl_ms": 22.66,
+              "mean_e2el_ms": 768.58
+            },
+            "vllm.throughput": {
+              "request_throughput": 1.3,
+              "output_throughput": 41.63,
+              "total_token_throughput": 97.58,
+              "decode_tps_from_tpot": 44.12
+            },
+            "runner": {
+              "prefill_ms": 65.98,
+              "decode_ms": 702.6,
+              "total_generate_ms": 768.58
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 344.69
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 768.58
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 43,
+              "prompt_processing_rate": 651.67,
+              "time_to_first_token_ms": 65.98,
+              "num_generated_tokens": 32,
+              "token_generation_rate": 44.12,
+              "token_generation_time_ms": 702.6
+            }
+          },
+          "completion": "(Note: This answer is based on the assumption that the main processor is the \"main\" processor of the system, and that the \"cache\" is a",
+          "ok": true,
+          "returncode": 0,
           "label": "iter0"
+        },
+        {
+          "prompt_tokens": 43,
+          "generated_tokens": 32,
+          "ttft_ms": 64.2,
+          "prefill_tokens_per_second": 669.73,
+          "decode_tokens_per_second": 47.7,
+          "decode_ms": 649.93,
+          "mean_tpot_ms": 20.97,
+          "end_to_end_ms": 714.13,
+          "model_init_ms": 334.9,
+          "runtime_internal": {
+            "end_to_end_ms": 714.13
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 43,
+              "total_output_tokens": 32
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 64.2,
+              "mean_tpot_ms": 20.97,
+              "mean_itl_ms": 20.97,
+              "mean_e2el_ms": 714.13
+            },
+            "vllm.throughput": {
+              "request_throughput": 1.4,
+              "output_throughput": 44.81,
+              "total_token_throughput": 105.02,
+              "decode_tps_from_tpot": 47.7
+            },
+            "runner": {
+              "prefill_ms": 64.2,
+              "decode_ms": 649.93,
+              "total_generate_ms": 714.13
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 334.9
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 714.13
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 43,
+              "prompt_processing_rate": 669.73,
+              "time_to_first_token_ms": 64.2,
+              "num_generated_tokens": 32,
+              "token_generation_rate": 47.7,
+              "token_generation_time_ms": 649.93
+            }
+          },
+          "completion": "(Note: This answer is based on the assumption that the main processor is the \"main\" processor of the system, and that the \"cache\" is a",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
         }
       ],
-      "ok": false
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 43,
+      "generated_tokens": 32,
+      "first_token_id": null,
+      "completion": "(Note: This answer is based on the assumption that the main processor is the \"main\" processor of the system, and that the \"cache\" is a",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 65.09,
+      "ttft_ms_min": 64.2,
+      "ttft_ms_max": 65.98,
+      "prefill_tokens_per_second_mean": 660.7,
+      "prefill_tokens_per_second_min": 651.67,
+      "prefill_tokens_per_second_max": 669.73,
+      "decode_tokens_per_second_mean": 45.91,
+      "decode_tokens_per_second_min": 44.12,
+      "decode_tokens_per_second_max": 47.7,
+      "tpot_ms_mean": 21.815,
+      "tpot_ms_min": 20.97,
+      "tpot_ms_max": 22.66,
+      "end_to_end_ms_mean": 741.355,
+      "end_to_end_ms_min": 714.13,
+      "end_to_end_ms_max": 768.58,
+      "model_init_ms_mean": 339.795,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 43,
+          "total_output_tokens": 32
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 65.09,
+          "mean_tpot_ms": 21.815,
+          "mean_itl_ms": 21.815,
+          "mean_e2el_ms": 741.355
+        },
+        "vllm.throughput": {
+          "request_throughput": 1.35,
+          "output_throughput": 43.22,
+          "total_token_throughput": 101.3,
+          "decode_tps_from_tpot": 45.91
+        },
+        "runner": {
+          "prefill_ms": 65.09,
+          "decode_ms": 676.265,
+          "total_generate_ms": 741.355
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 339.795
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 741.355
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 43,
+          "prompt_processing_rate": 660.7,
+          "time_to_first_token_ms": 65.09,
+          "num_generated_tokens": 32,
+          "token_generation_rate": 45.91,
+          "token_generation_time_ms": 676.265
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 741.355
+      }
     },
     {
       "id": "quantization_qa",
@@ -179,15 +736,199 @@
       "target_prefill_c": 96,
       "iterations": [
         {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
+          "prompt_tokens": 92,
+          "generated_tokens": 20,
+          "ttft_ms": 107.43,
+          "prefill_tokens_per_second": 856.38,
+          "decode_tokens_per_second": 40.1,
+          "decode_ms": 473.86,
+          "mean_tpot_ms": 24.94,
+          "end_to_end_ms": 581.29,
+          "model_init_ms": 343.62,
+          "runtime_internal": {
+            "end_to_end_ms": 581.29
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 92,
+              "total_output_tokens": 20
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 107.43,
+              "mean_tpot_ms": 24.94,
+              "mean_itl_ms": 24.94,
+              "mean_e2el_ms": 581.29
+            },
+            "vllm.throughput": {
+              "request_throughput": 1.72,
+              "output_throughput": 34.41,
+              "total_token_throughput": 192.67,
+              "decode_tps_from_tpot": 40.1
+            },
+            "runner": {
+              "prefill_ms": 107.43,
+              "decode_ms": 473.86,
+              "total_generate_ms": 581.29
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 343.62
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 581.29
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 92,
+              "prompt_processing_rate": 856.38,
+              "time_to_first_token_ms": 107.43,
+              "num_generated_tokens": 20,
+              "token_generation_rate": 40.1,
+              "token_generation_time_ms": 473.86
+            }
+          },
+          "completion": "No, it does not halve the time per token. Rather, it doubles it.<end_of_utterance>",
+          "ok": true,
+          "returncode": 0,
           "label": "iter0"
+        },
+        {
+          "prompt_tokens": 92,
+          "generated_tokens": 20,
+          "ttft_ms": 105.53,
+          "prefill_tokens_per_second": 871.77,
+          "decode_tokens_per_second": 43.06,
+          "decode_ms": 441.23,
+          "mean_tpot_ms": 23.22,
+          "end_to_end_ms": 546.76,
+          "model_init_ms": 332.89,
+          "runtime_internal": {
+            "end_to_end_ms": 546.76
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 92,
+              "total_output_tokens": 20
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 105.53,
+              "mean_tpot_ms": 23.22,
+              "mean_itl_ms": 23.22,
+              "mean_e2el_ms": 546.76
+            },
+            "vllm.throughput": {
+              "request_throughput": 1.83,
+              "output_throughput": 36.58,
+              "total_token_throughput": 204.84,
+              "decode_tps_from_tpot": 43.06
+            },
+            "runner": {
+              "prefill_ms": 105.53,
+              "decode_ms": 441.23,
+              "total_generate_ms": 546.76
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 332.89
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 546.76
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 92,
+              "prompt_processing_rate": 871.77,
+              "time_to_first_token_ms": 105.53,
+              "num_generated_tokens": 20,
+              "token_generation_rate": 43.06,
+              "token_generation_time_ms": 441.23
+            }
+          },
+          "completion": "No, it does not halve the time per token. Rather, it doubles it.<end_of_utterance>",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
         }
       ],
-      "ok": false
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 92,
+      "generated_tokens": 20,
+      "first_token_id": null,
+      "completion": "No, it does not halve the time per token. Rather, it doubles it.<end_of_utterance>",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 106.48,
+      "ttft_ms_min": 105.53,
+      "ttft_ms_max": 107.43,
+      "prefill_tokens_per_second_mean": 864.075,
+      "prefill_tokens_per_second_min": 856.38,
+      "prefill_tokens_per_second_max": 871.77,
+      "decode_tokens_per_second_mean": 41.58,
+      "decode_tokens_per_second_min": 40.1,
+      "decode_tokens_per_second_max": 43.06,
+      "tpot_ms_mean": 24.08,
+      "tpot_ms_min": 23.22,
+      "tpot_ms_max": 24.94,
+      "end_to_end_ms_mean": 564.025,
+      "end_to_end_ms_min": 546.76,
+      "end_to_end_ms_max": 581.29,
+      "model_init_ms_mean": 338.255,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 92,
+          "total_output_tokens": 20
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 106.48,
+          "mean_tpot_ms": 24.08,
+          "mean_itl_ms": 24.08,
+          "mean_e2el_ms": 564.025
+        },
+        "vllm.throughput": {
+          "request_throughput": 1.775,
+          "output_throughput": 35.495,
+          "total_token_throughput": 198.755,
+          "decode_tps_from_tpot": 41.58
+        },
+        "runner": {
+          "prefill_ms": 106.48,
+          "decode_ms": 457.545,
+          "total_generate_ms": 564.025
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 338.255
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 564.025
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 92,
+          "prompt_processing_rate": 864.075,
+          "time_to_first_token_ms": 106.48,
+          "num_generated_tokens": 20,
+          "token_generation_rate": 41.58,
+          "token_generation_time_ms": 457.545
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 564.025
+      }
     },
     {
       "id": "quantization_qa_long",
@@ -202,15 +943,199 @@
       "target_prefill_c": 128,
       "iterations": [
         {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
+          "prompt_tokens": 117,
+          "generated_tokens": 2,
+          "ttft_ms": 132.12,
+          "prefill_tokens_per_second": 885.53,
+          "decode_tokens_per_second": 39.23,
+          "decode_ms": 25.49,
+          "mean_tpot_ms": 25.49,
+          "end_to_end_ms": 157.62,
+          "model_init_ms": 326.41,
+          "runtime_internal": {
+            "end_to_end_ms": 157.62
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 117,
+              "total_output_tokens": 2
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 132.12,
+              "mean_tpot_ms": 25.49,
+              "mean_itl_ms": 25.49,
+              "mean_e2el_ms": 157.62
+            },
+            "vllm.throughput": {
+              "request_throughput": 6.34,
+              "output_throughput": 12.69,
+              "total_token_throughput": 755.0,
+              "decode_tps_from_tpot": 39.23
+            },
+            "runner": {
+              "prefill_ms": 132.12,
+              "decode_ms": 25.49,
+              "total_generate_ms": 157.62
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 326.41
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 157.62
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 117,
+              "prompt_processing_rate": 885.53,
+              "time_to_first_token_ms": 132.12,
+              "num_generated_tokens": 2,
+              "token_generation_rate": 39.23,
+              "token_generation_time_ms": 25.49
+            }
+          },
+          "completion": "()<end_of_utterance>",
+          "ok": true,
+          "returncode": 0,
           "label": "iter0"
+        },
+        {
+          "prompt_tokens": 117,
+          "generated_tokens": 2,
+          "ttft_ms": 130.37,
+          "prefill_tokens_per_second": 897.47,
+          "decode_tokens_per_second": 40.35,
+          "decode_ms": 24.78,
+          "mean_tpot_ms": 24.78,
+          "end_to_end_ms": 155.15,
+          "model_init_ms": 345.44,
+          "runtime_internal": {
+            "end_to_end_ms": 155.15
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 117,
+              "total_output_tokens": 2
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 130.37,
+              "mean_tpot_ms": 24.78,
+              "mean_itl_ms": 24.78,
+              "mean_e2el_ms": 155.15
+            },
+            "vllm.throughput": {
+              "request_throughput": 6.45,
+              "output_throughput": 12.89,
+              "total_token_throughput": 767.01,
+              "decode_tps_from_tpot": 40.35
+            },
+            "runner": {
+              "prefill_ms": 130.37,
+              "decode_ms": 24.78,
+              "total_generate_ms": 155.15
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 345.44
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 155.15
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 117,
+              "prompt_processing_rate": 897.47,
+              "time_to_first_token_ms": 130.37,
+              "num_generated_tokens": 2,
+              "token_generation_rate": 40.35,
+              "token_generation_time_ms": 24.78
+            }
+          },
+          "completion": "()<end_of_utterance>",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
         }
       ],
-      "ok": false
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 117,
+      "generated_tokens": 2,
+      "first_token_id": null,
+      "completion": "()<end_of_utterance>",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 131.245,
+      "ttft_ms_min": 130.37,
+      "ttft_ms_max": 132.12,
+      "prefill_tokens_per_second_mean": 891.5,
+      "prefill_tokens_per_second_min": 885.53,
+      "prefill_tokens_per_second_max": 897.47,
+      "decode_tokens_per_second_mean": 39.79,
+      "decode_tokens_per_second_min": 39.23,
+      "decode_tokens_per_second_max": 40.35,
+      "tpot_ms_mean": 25.135,
+      "tpot_ms_min": 24.78,
+      "tpot_ms_max": 25.49,
+      "end_to_end_ms_mean": 156.385,
+      "end_to_end_ms_min": 155.15,
+      "end_to_end_ms_max": 157.62,
+      "model_init_ms_mean": 335.925,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 117,
+          "total_output_tokens": 2
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 131.245,
+          "mean_tpot_ms": 25.135,
+          "mean_itl_ms": 25.135,
+          "mean_e2el_ms": 156.385
+        },
+        "vllm.throughput": {
+          "request_throughput": 6.395,
+          "output_throughput": 12.79,
+          "total_token_throughput": 761.005,
+          "decode_tps_from_tpot": 39.79
+        },
+        "runner": {
+          "prefill_ms": 131.245,
+          "decode_ms": 25.135,
+          "total_generate_ms": 156.385
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 335.925
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 156.385
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 117,
+          "prompt_processing_rate": 891.5,
+          "time_to_first_token_ms": 131.245,
+          "num_generated_tokens": 2,
+          "token_generation_rate": 39.79,
+          "token_generation_time_ms": 25.135
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 156.385
+      }
     },
     {
       "id": "notes_qa",
@@ -226,15 +1151,199 @@
       "target_prefill_c": 192,
       "iterations": [
         {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
+          "prompt_tokens": 168,
+          "generated_tokens": 22,
+          "ttft_ms": 208.36,
+          "prefill_tokens_per_second": 806.3,
+          "decode_tokens_per_second": 35.52,
+          "decode_ms": 591.14,
+          "mean_tpot_ms": 28.15,
+          "end_to_end_ms": 799.5,
+          "model_init_ms": 328.67,
+          "runtime_internal": {
+            "end_to_end_ms": 799.5
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 168,
+              "total_output_tokens": 22
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 208.36,
+              "mean_tpot_ms": 28.15,
+              "mean_itl_ms": 28.15,
+              "mean_e2el_ms": 799.5
+            },
+            "vllm.throughput": {
+              "request_throughput": 1.25,
+              "output_throughput": 27.52,
+              "total_token_throughput": 237.65,
+              "decode_tps_from_tpot": 35.52
+            },
+            "runner": {
+              "prefill_ms": 208.36,
+              "decode_ms": 591.14,
+              "total_generate_ms": 799.5
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 328.67
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 799.5
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 168,
+              "prompt_processing_rate": 806.3,
+              "time_to_first_token_ms": 208.36,
+              "num_generated_tokens": 22,
+              "token_generation_rate": 35.52,
+              "token_generation_time_ms": 591.14
+            }
+          },
+          "completion": "(Note four: an image prompt has a much larger time to first token than a short text prompt)<end_of_utterance>",
+          "ok": true,
+          "returncode": 0,
           "label": "iter0"
+        },
+        {
+          "prompt_tokens": 168,
+          "generated_tokens": 22,
+          "ttft_ms": 210.7,
+          "prefill_tokens_per_second": 797.34,
+          "decode_tokens_per_second": 35.15,
+          "decode_ms": 597.47,
+          "mean_tpot_ms": 28.45,
+          "end_to_end_ms": 808.18,
+          "model_init_ms": 339.6,
+          "runtime_internal": {
+            "end_to_end_ms": 808.18
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 168,
+              "total_output_tokens": 22
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 210.7,
+              "mean_tpot_ms": 28.45,
+              "mean_itl_ms": 28.45,
+              "mean_e2el_ms": 808.18
+            },
+            "vllm.throughput": {
+              "request_throughput": 1.24,
+              "output_throughput": 27.22,
+              "total_token_throughput": 235.1,
+              "decode_tps_from_tpot": 35.15
+            },
+            "runner": {
+              "prefill_ms": 210.7,
+              "decode_ms": 597.47,
+              "total_generate_ms": 808.18
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 339.6
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 808.18
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 168,
+              "prompt_processing_rate": 797.34,
+              "time_to_first_token_ms": 210.7,
+              "num_generated_tokens": 22,
+              "token_generation_rate": 35.15,
+              "token_generation_time_ms": 597.47
+            }
+          },
+          "completion": "(Note four: an image prompt has a much larger time to first token than a short text prompt)<end_of_utterance>",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
         }
       ],
-      "ok": false
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 168,
+      "generated_tokens": 22,
+      "first_token_id": null,
+      "completion": "(Note four: an image prompt has a much larger time to first token than a short text prompt)<end_of_utterance>",
+      "exit_codes": [
+        0
+      ],
+      "ttft_ms_mean": 209.53,
+      "ttft_ms_min": 208.36,
+      "ttft_ms_max": 210.7,
+      "prefill_tokens_per_second_mean": 801.82,
+      "prefill_tokens_per_second_min": 797.34,
+      "prefill_tokens_per_second_max": 806.3,
+      "decode_tokens_per_second_mean": 35.335,
+      "decode_tokens_per_second_min": 35.15,
+      "decode_tokens_per_second_max": 35.52,
+      "tpot_ms_mean": 28.3,
+      "tpot_ms_min": 28.15,
+      "tpot_ms_max": 28.45,
+      "end_to_end_ms_mean": 803.84,
+      "end_to_end_ms_min": 799.5,
+      "end_to_end_ms_max": 808.18,
+      "model_init_ms_mean": 334.135,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 168,
+          "total_output_tokens": 22
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 209.53,
+          "mean_tpot_ms": 28.3,
+          "mean_itl_ms": 28.3,
+          "mean_e2el_ms": 803.84
+        },
+        "vllm.throughput": {
+          "request_throughput": 1.245,
+          "output_throughput": 27.37,
+          "total_token_throughput": 236.375,
+          "decode_tps_from_tpot": 35.335
+        },
+        "runner": {
+          "prefill_ms": 209.53,
+          "decode_ms": 594.305,
+          "total_generate_ms": 803.84
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 334.135
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 803.84
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 168,
+          "prompt_processing_rate": 801.82,
+          "time_to_first_token_ms": 209.53,
+          "num_generated_tokens": 22,
+          "token_generation_rate": 35.335,
+          "token_generation_time_ms": 594.305
+        }
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 803.84
+      }
     },
     {
       "id": "long_context_extract",
@@ -250,132 +1359,199 @@
       "target_prefill_c": 256,
       "iterations": [
         {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
+          "prompt_tokens": 213,
+          "generated_tokens": 48,
+          "ttft_ms": 307.58,
+          "prefill_tokens_per_second": 692.51,
+          "decode_tokens_per_second": 32.34,
+          "decode_ms": 1453.33,
+          "mean_tpot_ms": 30.92,
+          "end_to_end_ms": 1760.91,
+          "model_init_ms": 328.89,
+          "runtime_internal": {
+            "end_to_end_ms": 1760.91
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 213,
+              "total_output_tokens": 48
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 307.58,
+              "mean_tpot_ms": 30.92,
+              "mean_itl_ms": 30.92,
+              "mean_e2el_ms": 1760.91
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.57,
+              "output_throughput": 27.26,
+              "total_token_throughput": 148.22,
+              "decode_tps_from_tpot": 32.34
+            },
+            "runner": {
+              "prefill_ms": 307.58,
+              "decode_ms": 1453.33,
+              "total_generate_ms": 1760.91
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 328.89
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 1760.91
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 213,
+              "prompt_processing_rate": 692.51,
+              "time_to_first_token_ms": 307.58,
+              "num_generated_tokens": 48,
+              "token_generation_rate": 32.34,
+              "token_generation_time_ms": 1453.33
+            }
+          },
+          "completion": "(1) The root cause of the latency regression was that the team added a new version of the image encoder to the service. This new version of the image encoder was designed to be able to handle requests that had been generated on the same",
+          "ok": true,
+          "returncode": 0,
           "label": "iter0"
-        }
-      ],
-      "ok": false
-    },
-    {
-      "id": "multi_chunk_prefill",
-      "kind": "text",
-      "tags": [
-        "long-context",
-        "multi-chunk",
-        "perf"
-      ],
-      "prompt": "You are reviewing the design of an on-device multimodal assistant and must produce a short verdict at the end. The system runs a five hundred million parameter vision language model on a mobile neural processing unit. Weights are stored in a mixed four bit and eight bit per-channel quantized format, with the token embedding table, the output projection, and the first and last transformer blocks held at the higher precision because those tensors are the most sensitive to rounding error. Attention uses grouped query attention with fifteen query heads sharing five key value heads, so the key and value cache is one third the size it would be under full multi head attention. The key value cache is capacity bounded at four thousand and ninety six tokens and lives in device memory rather than being streamed from the host, which keeps per token latency flat as the conversation grows. Prefill is executed as a ladder of precompiled programs at fixed sequence lengths, and any prompt longer than the largest single shot program is split into fixed size chunks that are replayed at increasing base positions. Images are handled by a vision transformer that turns a five hundred and twelve pixel square tile into one thousand and twenty four patches, which a pixel shuffle and a linear connector then compress down to sixty four tokens before they are spliced into the text sequence in place of reserved image placeholder tokens. The entire pipeline, including the vision encoder and the output projection with its argmax, executes on the neural processing unit, and the host is responsible only for tokenization, image loading, and reading back the selected token identifier. Given all of the above, state in three sentences which design decision most directly bounds the time to first token for an image plus text prompt, which decision most directly bounds the steady state token generation rate, and name one change that would improve the first without harming the second.",
-      "image": null,
-      "max_new_tokens": 48,
-      "target_prefill_c": 384,
-      "iterations": [
+        },
         {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
-          "label": "iter0"
+          "prompt_tokens": 213,
+          "generated_tokens": 48,
+          "ttft_ms": 309.58,
+          "prefill_tokens_per_second": 688.02,
+          "decode_tokens_per_second": 32.52,
+          "decode_ms": 1445.22,
+          "mean_tpot_ms": 30.75,
+          "end_to_end_ms": 1754.8,
+          "model_init_ms": 338.15,
+          "runtime_internal": {
+            "end_to_end_ms": 1754.8
+          },
+          "metrics": {
+            "vllm": {
+              "completed": 1,
+              "timing_source": "runner"
+            },
+            "vllm.tokens": {
+              "total_input_tokens": 213,
+              "total_output_tokens": 48
+            },
+            "vllm.latency": {
+              "mean_ttft_ms": 309.58,
+              "mean_tpot_ms": 30.75,
+              "mean_itl_ms": 30.75,
+              "mean_e2el_ms": 1754.8
+            },
+            "vllm.throughput": {
+              "request_throughput": 0.57,
+              "output_throughput": 27.35,
+              "total_token_throughput": 148.73,
+              "decode_tps_from_tpot": 32.52
+            },
+            "runner": {
+              "prefill_ms": 309.58,
+              "decode_ms": 1445.22,
+              "total_generate_ms": 1754.8
+            },
+            "genie.create": {
+              "event": "GenieDialog_create",
+              "init_time_ms": 338.15
+            },
+            "genie.query": {
+              "event": "GenieDialog_query",
+              "duration_ms": 1754.8
+            },
+            "genie.query.kpis": {
+              "num_prompt_tokens": 213,
+              "prompt_processing_rate": 688.02,
+              "time_to_first_token_ms": 309.58,
+              "num_generated_tokens": 48,
+              "token_generation_rate": 32.52,
+              "token_generation_time_ms": 1445.22
+            }
+          },
+          "completion": "(1) The root cause of the latency regression was that the team added a new version of the image encoder to the service. This new version of the image encoder was designed to be able to handle requests that had been generated on the same",
+          "ok": true,
+          "returncode": 0,
+          "label": "iter1"
         }
       ],
-      "ok": false
-    },
-    {
-      "id": "vision_describe",
-      "kind": "vision",
-      "tags": [
-        "captioning",
-        "perf"
+      "ok": true,
+      "prefill_c": null,
+      "prompt_tokens": 213,
+      "generated_tokens": 48,
+      "first_token_id": null,
+      "completion": "(1) The root cause of the latency regression was that the team added a new version of the image encoder to the service. This new version of the image encoder was designed to be able to handle requests that had been generated on the same",
+      "exit_codes": [
+        0
       ],
-      "prompt": "Can you describe this image?",
-      "image": "vision_test_512.ppm",
-      "max_new_tokens": 32,
-      "target_prefill_c": 78,
-      "iterations": [
-        {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
-          "label": "iter0"
+      "ttft_ms_mean": 308.58,
+      "ttft_ms_min": 307.58,
+      "ttft_ms_max": 309.58,
+      "prefill_tokens_per_second_mean": 690.265,
+      "prefill_tokens_per_second_min": 688.02,
+      "prefill_tokens_per_second_max": 692.51,
+      "decode_tokens_per_second_mean": 32.43,
+      "decode_tokens_per_second_min": 32.34,
+      "decode_tokens_per_second_max": 32.52,
+      "tpot_ms_mean": 30.835,
+      "tpot_ms_min": 30.75,
+      "tpot_ms_max": 30.92,
+      "end_to_end_ms_mean": 1757.855,
+      "end_to_end_ms_min": 1754.8,
+      "end_to_end_ms_max": 1760.91,
+      "model_init_ms_mean": 333.52,
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 213,
+          "total_output_tokens": 48
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 308.58,
+          "mean_tpot_ms": 30.835,
+          "mean_itl_ms": 30.835,
+          "mean_e2el_ms": 1757.855
+        },
+        "vllm.throughput": {
+          "request_throughput": 0.57,
+          "output_throughput": 27.305,
+          "total_token_throughput": 148.475,
+          "decode_tps_from_tpot": 32.43
+        },
+        "runner": {
+          "prefill_ms": 308.58,
+          "decode_ms": 1449.275,
+          "total_generate_ms": 1757.855
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 333.52
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 1757.855
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 213,
+          "prompt_processing_rate": 690.265,
+          "time_to_first_token_ms": 308.58,
+          "num_generated_tokens": 48,
+          "token_generation_rate": 32.43,
+          "token_generation_time_ms": 1449.275
         }
-      ],
-      "ok": false
-    },
-    {
-      "id": "vision_colors",
-      "kind": "vision",
-      "tags": [
-        "captioning",
-        "attributes"
-      ],
-      "prompt": "What colors appear in this image, and which one covers the largest area?",
-      "image": "vision_test_512.ppm",
-      "max_new_tokens": 32,
-      "target_prefill_c": 96,
-      "iterations": [
-        {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
-          "label": "iter0"
-        }
-      ],
-      "ok": false
-    },
-    {
-      "id": "vision_shapes",
-      "kind": "vision",
-      "tags": [
-        "captioning",
-        "geometry"
-      ],
-      "prompt": "Describe the shape in the middle of this image and where it is positioned.",
-      "image": "vision_test_512.ppm",
-      "max_new_tokens": 32,
-      "target_prefill_c": 96,
-      "iterations": [
-        {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
-          "label": "iter0"
-        }
-      ],
-      "ok": false
-    },
-    {
-      "id": "vision_long_question",
-      "kind": "vision",
-      "tags": [
-        "captioning",
-        "instruction",
-        "perf"
-      ],
-      "prompt": "Look carefully at this image and answer as if you were describing it to somebody who cannot see it. Mention the background, the main subject, its approximate position within the frame, and roughly how much of the frame it occupies. Keep the answer to three sentences and do not speculate about anything that is not visible.",
-      "image": "vision_test_512.ppm",
-      "max_new_tokens": 48,
-      "target_prefill_c": 192,
-      "iterations": [
-        {
-          "metrics": {},
-          "error": "refft_cli error: basic_string::_M_create",
-          "completion": "",
-          "ok": false,
-          "returncode": 1,
-          "label": "iter0"
-        }
-      ],
-      "ok": false
+      },
+      "runtime_internal": {
+        "end_to_end_ms": 1757.855
+      }
     }
   ]
 }

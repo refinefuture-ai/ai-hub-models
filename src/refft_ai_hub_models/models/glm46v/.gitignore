@@ -1,0 +1,10 @@
+# Downloaded runtime + model bundle and extracted artifacts.
+.work/
+
+# Raw per-iteration device logs. reports/perf_runs.json and
+# reports/test_report.json are small and worth keeping.
+reports/logs/
+
+# Python bytecode from the harness scripts.
+__pycache__/
+*.pyc

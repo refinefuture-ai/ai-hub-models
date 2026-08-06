@@ -63,21 +63,26 @@ ADB="${ADB:-$(command -v adb || true)}"
 ANDROID_SERIAL="${ANDROID_SERIAL:-}"
 SSH_HOST="${SSH_HOST:-}"
 SSH_BIN="${SSH_BIN:-ssh}"
-SSH_OPTS="${SSH_OPTS:--o BatchMode=yes -o StrictHostKeyChecking=accept-new}"
-
+# Avoid BatchMode when using password auth via sshpass.
+SSH_OPTS="${SSH_OPTS:--o StrictHostKeyChecking=accept-new -o ConnectTimeout=15}"
+SSH_PASSWORD="${SSH_PASSWORD:-${REFFT_SSH_PASSWORD:-}}"
 if [[ "${TARGET_PLATFORM}" == "android" ]]; then
   DEVICE_PREFIX="${DEVICE_PREFIX:-/data/local/tmp}"
   EXTRA_ADSP_PATHS="${EXTRA_ADSP_PATHS:-}"
 else
+  # IQ-9075 / lab boards often already have the bundle under refinefuture-ai.
   DEVICE_PREFIX="${DEVICE_PREFIX:-/workspace/refinefuture-ai}"
   # On Linux the FastRPC skels ship in system directories, not next to the binary.
   EXTRA_ADSP_PATHS="${EXTRA_ADSP_PATHS:-/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp}"
+  SSH_HOST="${SSH_HOST:-ubuntu@10.10.0.151}"
 fi
 
 DEVICE_ROOT="${DEVICE_ROOT:-${DEVICE_PREFIX}/refft-hexagon}"
+# Prefer directory layout already on device (no download). Single-file RFTB also works.
 DEVICE_MODEL_DIR="${DEVICE_MODEL_DIR:-${DEVICE_PREFIX}/${MODEL_PKG}}"
 DEVICE_ASSET_DIR="${DEVICE_ASSET_DIR:-${DEVICE_PREFIX}/refft-smolvlm2-assets}"
-
+# When 1, install.sh skips HF/GitHub downloads and only verifies/pushes if asked.
+SKIP_DOWNLOAD="${SKIP_DOWNLOAD:-1}"
 # ---------------------------------------------------------------- run knobs --
 # These defaults ARE the refft production configuration:
 #
@@ -135,7 +140,11 @@ dev_shell() {
   else
     [[ -n "${SSH_HOST}" ]] || die "TARGET_PLATFORM=${TARGET_PLATFORM} needs SSH_HOST=user@host"
     # shellcheck disable=SC2086
-    "${SSH_BIN}" ${SSH_OPTS} "${SSH_HOST}" "$@"
+    if have sshpass && [[ -n "${SSH_PASSWORD}" ]]; then
+      sshpass -p "${SSH_PASSWORD}" ${SSH_BIN} ${SSH_OPTS} "${SSH_HOST}" "$@"
+    else
+      ${SSH_BIN} -o BatchMode=yes ${SSH_OPTS} "${SSH_HOST}" "$@"
+    fi
   fi
 }
 
@@ -145,7 +154,11 @@ dev_push() {
     adb_cmd push "${local_path}" "${remote_path}" >/dev/null
   else
     # shellcheck disable=SC2086
-    scp ${SSH_OPTS} -q "${local_path}" "${SSH_HOST}:${remote_path}"
+    if have sshpass && [[ -n "${SSH_PASSWORD}" ]]; then
+      sshpass -p "${SSH_PASSWORD}" scp ${SSH_OPTS} -q "${local_path}" "${SSH_HOST}:${remote_path}"
+    else
+      scp -o BatchMode=yes ${SSH_OPTS} -q "${local_path}" "${SSH_HOST}:${remote_path}"
+    fi
   fi
 }
 

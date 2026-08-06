@@ -62,17 +62,23 @@ supported_platforms:
   os: Linux
   arch: arm64
   hexagon_arch: v73
-  package: refft-hexagon_ubuntu-arm64-v73.tar.xz
-  status: blocked
-  tested_on: Dragonwing IQ-9075 EVK (QCS9075, Ubuntu 24.04.3, Hexagon v73)
-  notes: 'Tested. The runtime installs and `refft-hexagon version` runs, but the model cannot be loaded: `cli` and `serve` both abort with `basic_string::_M_create` during shared component resolution, before any model or DSP work. Root cause: this build hands the `--model` serving-bundle directory to a text-file reader. Not a bundle problem -- the same bundle loads on the android-aarch64-v81 package. See `known_issues` in perf.yaml; the device is recorded there under `blocked_devices`.'
+  package: refft-hexagon_ubuntu-arm64-v73.tar.xz or host-built refft-hexagon
+  status: verified
+  tested_on: Dragonwing IQ-9075 EVK (QCS9075, 10.10.0.213, Hexagon v73)
+  notes: >
+    Re-measured 2026-08-06 with single-file RFTB
+    (SmolVLM2-500M-Video-Instruct-w4.packed.refft) and a fixed refft-hexagon
+    that loads directory or RFTB bundles. Prefer packed RFTB on Linux.
+    Text prefill/decode verified; multi-chunk right-pad ladder and vision DSP
+    encoder need further skel/runtime bring-up on this board (see perf.yaml
+    known_issues / skipped prompts). Device layout used for the sweep:
+    /var/refft_smolvlm2/{bin,lib,packed.refft,vision_test_512.ppm}.
 
 supported_chipsets:
 - qualcomm-snapdragon-8-elite-gen5
+- qualcomm-qcs9075
 
-blocked_chipsets:
-- id: qualcomm-qcs9075
-  reason: refft-hexagon v2026.07.26.00 ubuntu-arm64-v73 cannot load a serving bundle; see perf.yaml.
+blocked_chipsets: []
 
 runtime:
   name: refft-hexagon

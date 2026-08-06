@@ -1,0 +1,47 @@
+{
+  "schema": "refft.glm46v.prompts.v1",
+  "model": "glm46v",
+  "kind": "text",
+  "notes": [
+    "Text-only GLM-4.6V-Flash serving pack (W4DA16-PERF p768).",
+    "Verified bundle ships prefill C=32 only (no multi-chunk ladder).",
+    "After chat template, prompt must stay <= 32 tokens or generate fails.",
+    "gold_who_are_you pins correctness (first_token=151350) with token_ids."
+  ],
+  "prompts": [
+    {
+      "id": "gold_who_are_you",
+      "target_prefill_c": 32,
+      "prompt_tokens": 10,
+      "max_new_tokens": 16,
+      "tags": ["chat", "identity", "correctness", "perf"],
+      "notes": [
+        "Gold correctness path. Expect first_token=151350 with rope_safe_reint."
+      ],
+      "prompt": "Who are you?",
+      "token_ids": [151331, 151333, 151336, 198, 15179, 525, 498, 30, 151337, 198]
+    },
+    {
+      "id": "chat_short",
+      "target_prefill_c": 32,
+      "prompt_tokens": 10,
+      "max_new_tokens": 16,
+      "tags": ["chat", "identity", "perf"],
+      "prompt": "Who are you?"
+    },
+    {
+      "id": "chat_qa_short",
+      "target_prefill_c": 32,
+      "max_new_tokens": 24,
+      "tags": ["chat", "instruction", "perf"],
+      "prompt": "What is an NPU? One short sentence."
+    },
+    {
+      "id": "reasoning_medium",
+      "target_prefill_c": 32,
+      "max_new_tokens": 24,
+      "tags": ["reasoning", "perf"],
+      "prompt": "Why can 4-bit weights speed decode? Two short sentences."
+    }
+  ]
+}
