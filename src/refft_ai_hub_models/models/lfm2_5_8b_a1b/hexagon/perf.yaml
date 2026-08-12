@@ -1,0 +1,417 @@
+# LFM2.5-8B-A1B on refft-hexagon (product path only).
+#
+# Generated from device runs of:
+#   refft-hexagon cli --model LFM2.5-8B-A1B-w4.refft --world_size {1|2}
+# Prep: kill visa_server; set_max_performance (CPU performance min=max=2.36GHz).
+#
+# Single HTP and dual HTP are filed as **two devices** (same field layout as
+# glm46v). Pack supports multi-HTP via world1/ + world2/ programs.
+#
+# Measured: 2026-08-12 on IQ-9075 @ 10.10.0.151
+supported_devices:
+  - "Dragonwing IQ-9075 (QCS9075) 1×HTP"
+  - "Dragonwing IQ-9075 (QCS9075) 2×HTP"
+supported_chipsets:
+  - "qualcomm-qcs9075"
+devices:
+  Dragonwing IQ-9075 (QCS9075) 1×HTP:
+    status: measured
+    device_model: QCS9075
+    soc: QCS9075
+    board: "Advantech Technologies, Inc. AFE-A503"
+    hostname: ubuntu
+    host_ip: "10.10.0.151"
+    os: "Ubuntu 24.04.3 LTS (Noble Numbat) (aarch64)"
+    os_pretty_name: "Ubuntu 24.04.3 LTS"
+    kernel: "6.8.0-1055-qcom #55 SMP PREEMPT_DYNAMIC Tue Dec 9 09:28:06 CST 2025 aarch64"
+    kernel_release: "6.8.0-1055-qcom"
+    arch: aarch64
+    chipset: "qualcomm-qcs9075"
+    soc_family: Snapdragon
+    soc_id: "676"
+    hexagon_arch: v73
+    target: linux
+    runtime: "refft-hexagon (product binary + LFM2.5-8B-A1B-w4.refft)"
+    runtime_release: product-local
+    runtime_binary: "/tmp/refft_lfm25_product/refft-hexagon"
+    runtime_skel: "/tmp/refft_lfm25_product/librefft_hexagon_v73.so"
+    model_package: "LFM2.5-8B-A1B-w4.refft"
+    model_repository: "device:/tmp/LFM2.5-8B-A1B-w4.refft"
+    date_utc: "2026-08-12T12:28:00Z"
+    iterations_per_prompt: 2
+    warmup_iterations_per_prompt: 1
+    multi_htp: false
+    device_world: 1
+    physical_htp_count: 1
+    system_info:
+      board_model: "Advantech Technologies, Inc. AFE-A503"
+      soc_machine: QCS9075
+      soc_family: Snapdragon
+      soc_id: "676"
+      cpu:
+        model_name: Cortex-A78C
+        vendor: ARM
+        cores: 8
+        threads_per_core: 1
+        clusters: 1
+        max_mhz: 2361.6
+        min_mhz: 1267.2
+        scaling_governor_at_measure: performance
+        scaling_cur_freq_hz: 2361600
+        scaling_min_freq_hz: 2361600
+        scaling_max_freq_hz: 2361600
+        cpufreq_policies:
+          - name: policy0
+            governor: performance
+            cur_hz: 2361600
+            min_hz: 2361600
+            max_hz: 2361600
+          - name: policy4
+            governor: performance
+            cur_hz: 2361600
+            min_hz: 2361600
+            max_hz: 2361600
+      memory:
+        mem_total_kib: 36043244
+        mem_total_gib: 34.4
+        swap_total_kib: 0
+      dsp:
+        hexagon_arch: v73
+        domains_used: ["cdsp"]
+        remoteproc:
+          - name: "20c00000.remoteproc"
+            state: running
+          - name: "21c00000.remoteproc"
+            state: running
+          - name: "26300000.remoteproc"
+            state: running
+          - name: "2a300000.remoteproc"
+            state: running
+          - name: "30000000.remoteproc"
+            state: running
+        fastrpc_nodes: ["/dev/fastrpc-cdsp"]
+        cdsprpcd: running
+      kernel:
+        release: "6.8.0-1055-qcom"
+        uname: "Linux ubuntu 6.8.0-1055-qcom #55 SMP PREEMPT_DYNAMIC Tue Dec  9 09:28:06 CST 2025 aarch64 GNU/Linux"
+      power_prep: "set_max_performance.sh (CPU performance, min_freq=max_freq, devfreq, remoteproc on)"
+    configuration:
+      runtime_flags:
+        cli: refft-hexagon cli
+        model: /tmp/LFM2.5-8B-A1B-w4.refft
+        world_size: 1
+        print_perf_metrics: true
+        device_id: 0
+      runtime_environment:
+        LD_LIBRARY_PATH: "<product>:/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu"
+        DSP_LIBRARY_PATH: "<product>:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1:/usr/lib/rfsa/adsp"
+        ADSP_LIBRARY_PATH: "/usr/lib/rfsa/adsp:<DSP_LIBRARY_PATH>"
+        REFFT_HEXAGON_MODULE_PATH: /librefft_hexagon_v73.so
+        REFFT_HEXAGON_ARCH_VERSION: 73
+        REFFT_HEXAGON_MAX_PERFORMANCE_MODE: 1
+        REFFT_HEXAGON_PHYSICAL_HTP_COUNT: 1
+        REFFT_HEXAGON_DEVICE_WORLD: 1
+        prep:
+          - "pkill -x visa_server"
+          - "set_max_performance.sh (CPU performance min=max=2.36GHz)"
+      schedule:
+        note: "1×HTP product path: token-serial prefill+decode via world1 decode multi-part program only."
+        prefill: token_serial via decode program
+        decode: paged multi-part decode (12 parts)
+        power_mode: max performance
+      bundle:
+        device_world_profile: 1
+        programs:
+          - "decode (12 parts; token-serial prefill+decode; no C ladder)"
+        layers: 24
+        kv_capacity_tokens: 512
+        resident_window: 1
+        multi_htp_pack: true
+        multi_htp_note: "Same pack also ships world2 (2×HTP); this device entry is world_size=1 only."
+      harness:
+        iterations_recorded: 2
+        warmup_iterations_discarded: 1
+        aggregation: mean over recorded iterations
+        prompts:
+          - prompts/text_prompts.json
+      metrics_source:
+        note: "Product [metrics.*] lines only (Genie / vLLM-aligned)."
+        tokens_per_second: metrics.vllm.throughput decode_tps_from_tpot
+        time_to_first_token_milliseconds: metrics.genie.query.kpis time_to_first_token_ms
+        prefill_tokens_per_second: metrics.genie.query.kpis prompt_processing_rate
+        prompt_tokens: metrics.genie.query.kpis num_prompt_tokens
+        generated_tokens: metrics.genie.query.kpis num_generated_tokens
+        end_to_end_milliseconds: metrics.genie.query GenieDialog_query duration_ms
+        model_load_milliseconds: metrics.genie.create GenieDialog_create init_time_ms
+      known_issues:
+        - id: "visa_server_mutex"
+          summary: "Always kill visa_server before refft-hexagon product runs."
+        - id: "gate_target_single"
+          summary: "Target class ~21+ tok/s decode_tps_from_tpot on correctness path."
+  Dragonwing IQ-9075 (QCS9075) 2×HTP:
+    status: measured
+    device_model: QCS9075
+    soc: QCS9075
+    board: "Advantech Technologies, Inc. AFE-A503"
+    hostname: ubuntu
+    host_ip: "10.10.0.151"
+    os: "Ubuntu 24.04.3 LTS (Noble Numbat) (aarch64)"
+    os_pretty_name: "Ubuntu 24.04.3 LTS"
+    kernel: "6.8.0-1055-qcom #55 SMP PREEMPT_DYNAMIC Tue Dec 9 09:28:06 CST 2025 aarch64"
+    kernel_release: "6.8.0-1055-qcom"
+    arch: aarch64
+    chipset: "qualcomm-qcs9075"
+    soc_family: Snapdragon
+    soc_id: "676"
+    hexagon_arch: v73
+    target: linux
+    runtime: "refft-hexagon (product binary + LFM2.5-8B-A1B-w4.refft)"
+    runtime_release: product-local
+    runtime_binary: "/tmp/refft_lfm25_product/refft-hexagon"
+    runtime_skel: "/tmp/refft_lfm25_product/librefft_hexagon_v73.so"
+    model_package: "LFM2.5-8B-A1B-w4.refft"
+    model_repository: "device:/tmp/LFM2.5-8B-A1B-w4.refft"
+    date_utc: "2026-08-12T12:28:00Z"
+    iterations_per_prompt: 2
+    warmup_iterations_per_prompt: 1
+    multi_htp: true
+    device_world: 2
+    physical_htp_count: 2
+    system_info:
+      board_model: "Advantech Technologies, Inc. AFE-A503"
+      soc_machine: QCS9075
+      soc_family: Snapdragon
+      soc_id: "676"
+      cpu:
+        model_name: Cortex-A78C
+        vendor: ARM
+        cores: 8
+        threads_per_core: 1
+        clusters: 1
+        max_mhz: 2361.6
+        min_mhz: 1267.2
+        scaling_governor_at_measure: performance
+        scaling_cur_freq_hz: 2361600
+        scaling_min_freq_hz: 2361600
+        scaling_max_freq_hz: 2361600
+        cpufreq_policies:
+          - name: policy0
+            governor: performance
+            cur_hz: 2361600
+            min_hz: 2361600
+            max_hz: 2361600
+          - name: policy4
+            governor: performance
+            cur_hz: 2361600
+            min_hz: 2361600
+            max_hz: 2361600
+      memory:
+        mem_total_kib: 36043244
+        mem_total_gib: 34.4
+        swap_total_kib: 0
+      dsp:
+        hexagon_arch: v73
+        domains_used: ["cdsp", "cdsp1"]
+        remoteproc:
+          - name: "20c00000.remoteproc"
+            state: running
+          - name: "21c00000.remoteproc"
+            state: running
+          - name: "26300000.remoteproc"
+            state: running
+          - name: "2a300000.remoteproc"
+            state: running
+          - name: "30000000.remoteproc"
+            state: running
+        fastrpc_nodes: ["/dev/fastrpc-cdsp", "/dev/fastrpc-cdsp1"]
+        cdsprpcd: "running (cdsp + rootpd cdsp1)"
+      kernel:
+        release: "6.8.0-1055-qcom"
+        uname: "Linux ubuntu 6.8.0-1055-qcom #55 SMP PREEMPT_DYNAMIC Tue Dec  9 09:28:06 CST 2025 aarch64 GNU/Linux"
+      power_prep: "set_max_performance.sh (CPU performance, min_freq=max_freq, devfreq, remoteproc on)"
+    configuration:
+      runtime_flags:
+        cli: refft-hexagon cli
+        model: /tmp/LFM2.5-8B-A1B-w4.refft
+        world_size: 2
+        print_perf_metrics: true
+        device_id: 0
+      runtime_environment:
+        LD_LIBRARY_PATH: "<product>:/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu"
+        DSP_LIBRARY_PATH: "<product>:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1:/usr/lib/rfsa/adsp"
+        ADSP_LIBRARY_PATH: "/usr/lib/rfsa/adsp:<DSP_LIBRARY_PATH>"
+        REFFT_HEXAGON_MODULE_PATH: /librefft_hexagon_v73.so
+        REFFT_HEXAGON_ARCH_VERSION: 73
+        REFFT_HEXAGON_MAX_PERFORMANCE_MODE: 1
+        REFFT_HEXAGON_PHYSICAL_HTP_COUNT: 2
+        REFFT_HEXAGON_DEVICE_WORLD: 2
+        prep:
+          - "pkill -x visa_server"
+          - "set_max_performance.sh (CPU performance min=max=2.36GHz)"
+          - "cdsprpcd on cdsp + cdsp1"
+      schedule:
+        note: "2×HTP product path: mt_ring prefill C ladder + lm_only + decode; TP across cdsp0+cdsp1."
+        prefill: "mt_ring auto select min C in {16,32,64,128} with C >= real_n"
+        decode: paged multi-part decode (12 parts) + peak-2 pipeline
+        power_mode: max performance
+      bundle:
+        device_world_profile: 2
+        programs:
+          - "decode (12 parts)"
+          - "prefill_c16_lm0"
+          - "prefill_c32_lm0"
+          - "prefill_c64_lm0"
+          - "prefill_c128_lm0"
+          - "lm_only"
+        layers: 24
+        kv_capacity_tokens: 512
+        prefill_programs: 4
+        prefill_chunk_tokens_in_bundle: [16, 32, 64, 128]
+        resident_window: 1
+        multi_htp_pack: true
+        multi_htp_note: "world2/pages (+_r1 shards) + collective.bin; this device entry is world_size=2 only."
+      harness:
+        iterations_recorded: 2
+        warmup_iterations_discarded: 1
+        aggregation: mean over recorded iterations
+        prompts:
+          - prompts/text_prompts.json
+      metrics_source:
+        note: "Product [metrics.*] lines only (Genie / vLLM-aligned)."
+        tokens_per_second: metrics.vllm.throughput decode_tps_from_tpot
+        time_to_first_token_milliseconds: metrics.genie.query.kpis time_to_first_token_ms
+        prefill_tokens_per_second: metrics.genie.query.kpis prompt_processing_rate
+        prompt_tokens: metrics.genie.query.kpis num_prompt_tokens
+        generated_tokens: metrics.genie.query.kpis num_generated_tokens
+        end_to_end_milliseconds: metrics.genie.query GenieDialog_query duration_ms
+        model_load_milliseconds: metrics.genie.create GenieDialog_create init_time_ms
+      known_issues:
+        - id: "visa_server_mutex"
+          summary: "Always kill visa_server before refft-hexagon product runs."
+        - id: "gate_target_dual"
+          summary: "Target class ~27+ tok/s decode_tps_from_tpot on correctness path."
+precisions:
+  w4+fp16:
+    components:
+      LFM2.5-8B-A1B:
+        performance_metrics:
+          Dragonwing IQ-9075 (QCS9075) 1×HTP:
+            refft:
+              llm_metrics:
+                - context_length: 512
+                  tokens_per_second: 18.71
+                  tokens_per_second_peak: 18.99
+                  time_to_first_token_range_milliseconds:
+                    min: 724.52
+                    max: 750.74
+                  prefill_tokens_per_second_peak: 17.63
+                  model_load_milliseconds: 7652.315
+              best:
+                note: "Best single measurement per axis for this device (1×HTP only)."
+                text_prefill:
+                  prompt_id: chat_short_c16
+                  kind: text
+                  prompt_tokens: 13
+                  prefill_c: null
+                  prefill_mode: token_serial
+                  generated_tokens: 32
+                  prefill_tokens_per_second: 17.63
+                  time_to_first_token_milliseconds: 737.63
+                text_decode:
+                  prompt_id: chat_short_c16
+                  kind: text
+                  prompt_tokens: 13
+                  prefill_c: null
+                  prefill_mode: token_serial
+                  generated_tokens: 32
+                  tokens_per_second: 18.71
+                  time_per_output_token_milliseconds: 53.46
+              measurements:
+                - id: chat_short_c16
+                  kind: text
+                  prompt_tokens: 13
+                  prefill_c: null
+                  prefill_mode: token_serial
+                  max_new_tokens: 32
+                  generated_tokens: 32
+                  time_to_first_token_milliseconds: 737.63
+                  prefill_tokens_per_second: 17.63
+                  decode_tokens_per_second: 18.71
+                  time_per_output_token_milliseconds: 53.46
+                  end_to_end_milliseconds: 2394.875
+                  metrics:
+                    genie.create:
+                      event: GenieDialog_create
+                      init_time_ms: 7652.315
+                    genie.query:
+                      event: GenieDialog_query
+                      duration_ms: 2394.875
+                    genie.query.kpis:
+                      num_prompt_tokens: 13
+                      prompt_processing_rate: 17.63
+                      time_to_first_token_ms: 737.63
+                      num_generated_tokens: 32
+                      token_generation_rate: 18.71
+                      token_generation_time_ms: 1657.235
+                    vllm.throughput:
+                      decode_tps_from_tpot: 18.71
+          Dragonwing IQ-9075 (QCS9075) 2×HTP:
+            refft:
+              llm_metrics:
+                - context_length: 512
+                  tokens_per_second: 25.33
+                  tokens_per_second_peak: 25.42
+                  time_to_first_token_range_milliseconds:
+                    min: 557.12
+                    max: 557.28
+                  prefill_tokens_per_second_peak: 23.33
+                  model_load_milliseconds: 7728.925
+              best:
+                note: "Best single measurement per axis for this device (2×HTP only)."
+                text_prefill:
+                  prompt_id: chat_short_c16
+                  kind: text
+                  prompt_tokens: 13
+                  prefill_c: 16
+                  prefill_mode: mt_ring
+                  generated_tokens: 32
+                  prefill_tokens_per_second: 23.33
+                  time_to_first_token_milliseconds: 557.2
+                text_decode:
+                  prompt_id: chat_short_c16
+                  kind: text
+                  prompt_tokens: 13
+                  prefill_c: 16
+                  prefill_mode: mt_ring
+                  generated_tokens: 32
+                  tokens_per_second: 25.33
+                  time_per_output_token_milliseconds: 39.48
+              measurements:
+                - id: chat_short_c16
+                  kind: text
+                  prompt_tokens: 13
+                  prefill_c: 16
+                  prefill_mode: mt_ring
+                  max_new_tokens: 32
+                  generated_tokens: 32
+                  time_to_first_token_milliseconds: 557.2
+                  prefill_tokens_per_second: 23.33
+                  decode_tokens_per_second: 25.33
+                  time_per_output_token_milliseconds: 39.48
+                  end_to_end_milliseconds: 1781.105
+                  metrics:
+                    genie.create:
+                      event: GenieDialog_create
+                      init_time_ms: 7728.925
+                    genie.query:
+                      event: GenieDialog_query
+                      duration_ms: 1781.105
+                    genie.query.kpis:
+                      num_prompt_tokens: 13
+                      prompt_processing_rate: 23.33
+                      time_to_first_token_ms: 557.2
+                      num_generated_tokens: 32
+                      token_generation_rate: 25.33
+                      token_generation_time_ms: 1223.905
+                    vllm.throughput:
+                      decode_tps_from_tpot: 25.33

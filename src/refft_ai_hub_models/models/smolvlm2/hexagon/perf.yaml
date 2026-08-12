@@ -5,15 +5,15 @@
 # configuration recorded in `devices.<device>.configuration`
 # (no REFFT_* override is set). Devices accumulate: each sweep writes
 # reports/runs/<device>.json and this file is rebuilt from all of them.
-# Measured: Dragonwing IQ-9075 (QCS9075), Snapdragon 8 Elite Gen 5 (SM8850)
+# Measured: Dragonwing IQ-9075 (QCS9075) 1×HTP, Snapdragon 8 Elite Gen 5 (SM8850) 1×HTP
 supported_devices:
-  - "Dragonwing IQ-9075 (QCS9075)"
-  - Snapdragon 8 Elite Gen 5 (SM8850)
+  - "Dragonwing IQ-9075 (QCS9075) 1×HTP"
+  - Snapdragon 8 Elite Gen 5 (SM8850) 1×HTP
 supported_chipsets:
   - "qualcomm-qcs9075"
   - "qualcomm-snapdragon-8-elite-gen5"
 devices:
-  Dragonwing IQ-9075 (QCS9075):
+  Dragonwing IQ-9075 (QCS9075) 1×HTP:
     status: measured
     device_model: QCS9075
     soc: QCS9075
@@ -26,6 +26,81 @@ devices:
     model_package: "SmolVLM2-500M-Video-Instruct-w4.refft"
     model_repository: "refinefuture-ai/SmolVLM2-500M-Video-Instruct-REFFT"
     date_utc: "2026-08-06T01:26:44Z"
+    board: "Qualcomm Technologies, Inc. Lemans EVK"
+    hostname: "iq-9075-evk"
+    host_ip: 10.10.0.213
+    os_pretty_name: "Qualcomm Linux Robotics Reference Distro with ROS(SOTA and SELinux enabled) (SELinux-enabled) (OTA-enabled) 2.0"
+    kernel: "Linux iq-9075-evk 6.18.30-01953-g5086fd78561b-dirty #1 SMP PREEMPT Mon Jun 22 14:20:22 UTC 2026 aarch64 GNU/Linux"
+    kernel_release: "6.18.30-01953-g5086fd78561b-dirty"
+    arch: aarch64
+    soc_family: Snapdragon
+    soc_id: 676
+    multi_htp: false
+    device_world: 1
+    physical_htp_count: 1
+    system_info:
+      board_model: "Qualcomm Technologies, Inc. Lemans EVK"
+      hostname: "iq-9075-evk"
+      host_ip_hint: 10.10.0.213
+      soc_machine: QCS9075
+      soc_family: Snapdragon
+      soc_id: 676
+      os_pretty_name: "Qualcomm Linux Robotics Reference Distro with ROS(SOTA and SELinux enabled) (SELinux-enabled) (OTA-enabled) 2.0"
+      os: "Qualcomm Linux Robotics Reference Distro with ROS(SOTA and SELinux enabled) (SELinux-enabled) (OTA-enabled) 2.0 (aarch64)"
+      arch: aarch64
+      kernel_release: "6.18.30-01953-g5086fd78561b-dirty"
+      kernel: "Linux iq-9075-evk 6.18.30-01953-g5086fd78561b-dirty #1 SMP PREEMPT Mon Jun 22 14:20:22 UTC 2026 aarch64 GNU/Linux"
+      cpu:
+        model_name: "Cortex-A78C"
+        vendor: ARM
+        cores: 8
+        threads_per_core: 1
+        clusters: 1
+        max_mhz: 2361.6001
+        min_mhz: 1267.2
+        scaling_governor_at_measure: performance
+        scaling_cur_freq_hz: 2361600
+        scaling_min_freq_hz: 2361600
+        scaling_max_freq_hz: 2361600
+        cpufreq_policies:
+          - name: policy0
+            governor: performance
+            cur_hz: 2361600
+            min_hz: 2361600
+            max_hz: 2361600
+          - name: policy4
+            governor: performance
+            cur_hz: 2361600
+            min_hz: 2361600
+            max_hz: 2361600
+      memory:
+        mem_total_kib: 34646584
+        mem_total_gib: 33.0
+        swap_total_kib: 0
+      dsp:
+        hexagon_arch: v73
+        domains_used:
+          - cdsp
+        remoteproc:
+          - name: gpdsp0
+            state: running
+          - name: gpdsp1
+            state: running
+          - name: cdsp
+            state: running
+          - name: cdsp1
+            state: running
+          - name: adsp
+            state: running
+        fastrpc_nodes:
+          - "/dev/fastrpc-cdsp"
+          - "/dev/fastrpc-cdsp1"
+          - "/dev/fastrpc-cdsp-secure"
+          - "/dev/fastrpc-cdsp1-secure"
+        cdsprpcd:
+          - 14101 /usr/sbin/cdsprpcd
+          - 14102 /usr/sbin/cdsprpcd rootpd cdsp1
+      power_prep: "REFFT_HEXAGON_MAX_PERFORMANCE_MODE=1 (+ device max-perf when available)"
     iterations_per_prompt: 2
     warmup_iterations_per_prompt: 1
     configuration:
@@ -81,7 +156,7 @@ devices:
         model_load_milliseconds: metrics.genie.create GenieDialog_create init_time_ms
       known_issues:
         - id: "multi-chunk-right-pad-no-c384"
-          summary: "Prompts longer than max single-shot C (256) are right-padded toward multi-chunk but this runtime/bundle pairing failed for C=374\u2192384 (no matching prefill). Use single-shot programs only until multi-chunk is re-exported for this binary."
+          summary: "Prompts longer than max single-shot C (256) are right-padded toward multi-chunk but this runtime/bundle pairing failed for C=374→384 (no matching prefill). Use single-shot programs only until multi-chunk is re-exported for this binary."
           affected_prompt_ids:
             - multi_chunk_prefill
         - id: "vision-encoder-aee-on-iq9075-this-skel"
@@ -93,11 +168,11 @@ devices:
             - vision_long_question
         - id: "prefer-packed-rftb-on-linux"
           summary: "Older refft-hexagon builds threw basic_string::_M_create on directory --model. Use single-file RFTB or a fixed binary that accepts directory bundles."
-  Snapdragon 8 Elite Gen 5 (SM8850):
+  Snapdragon 8 Elite Gen 5 (SM8850) 1×HTP:
     status: measured
     device_model: PLK110
     soc: SM8850
-    os: Android 16
+    os: Android 16 (API 36) (aarch64)
     chipset: "qualcomm-snapdragon-8-elite-gen5"
     hexagon_arch: v81
     target: android
@@ -106,6 +181,52 @@ devices:
     model_package: "SmolVLM2-500M-Video-Instruct-w4.refft"
     model_repository: "refinefuture-ai/SmolVLM2-500M-Video-Instruct-REFFT"
     date_utc: "2026-08-06T01:46:04Z"
+    board: PLK110
+    hostname: OP60FFL1
+    host_ip: "adb:3B161V01BN200000"
+    os_pretty_name: Android 16
+    kernel: "Linux localhost 6.12.23-android16-5-g188c695beb6d-ab14367805-4k #1 SMP PREEMPT Fri Oct 31 14:58:19 UTC 2025 aarch64 Toybox"
+    kernel_release: "6.12.23-android16-5-g188c695beb6d-ab14367805-4k"
+    arch: aarch64
+    soc_family: Snapdragon
+    soc_id: QTI
+    multi_htp: false
+    device_world: 1
+    physical_htp_count: 1
+    system_info:
+      board_model: PLK110
+      hostname: OP60FFL1
+      host_ip_hint: "adb:3B161V01BN200000"
+      soc_machine: SM8850
+      soc_family: Snapdragon
+      soc_id: QTI
+      os_pretty_name: Android 16
+      os: Android 16 (API 36) (aarch64)
+      arch: aarch64
+      kernel_release: "6.12.23-android16-5-g188c695beb6d-ab14367805-4k"
+      kernel: "Linux localhost 6.12.23-android16-5-g188c695beb6d-ab14367805-4k #1 SMP PREEMPT Fri Oct 31 14:58:19 UTC 2025 aarch64 Toybox"
+      cpu:
+        model_name: canoe
+        vendor: Qualcomm
+        cores: 8
+        hardware: qcom
+        platform: canoe
+        build_display: PLK110_16.0.3.503(CN01)
+        build_fingerprint: "OnePlus/PLK110/OP60FFL1:16/BP2A.250605.015/B.53160cd-3105aec-3106389:user/release-keys"
+        scaling_governor_at_measure: walt
+        scaling_cur_freq_hz: 384000
+        scaling_min_freq_hz: 384000
+        scaling_max_freq_hz: 1996800
+      memory:
+        mem_total_kib: 15475004
+        mem_total_gib: 14.8
+        swap_total_kib: 0
+      dsp:
+        hexagon_arch: v81
+        domains_used:
+          - cdsp
+        android_serial: 3B161V01BN200000
+      power_prep: device production clocks (no REFFT_* override in smolvlm2 measured config)
     iterations_per_prompt: 3
     warmup_iterations_per_prompt: 1
     configuration:
@@ -173,7 +294,7 @@ precisions:
     components:
       SmolVLM2-500M-Video-Instruct:
         performance_metrics:
-          Dragonwing IQ-9075 (QCS9075):
+          Dragonwing IQ-9075 (QCS9075) 1×HTP:
             refft:
               llm_metrics:
                 - context_length: 4096
@@ -532,7 +653,7 @@ precisions:
                       token_generation_time_ms: 1449.275
                   runtime_internal:
                     end_to_end_ms: 1757.855
-          Snapdragon 8 Elite Gen 5 (SM8850):
+          Snapdragon 8 Elite Gen 5 (SM8850) 1×HTP:
             refft:
               llm_metrics:
                 - context_length: 4096

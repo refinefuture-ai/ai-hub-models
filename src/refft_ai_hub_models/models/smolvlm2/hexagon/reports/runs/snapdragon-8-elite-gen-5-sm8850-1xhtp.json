@@ -1,9 +1,9 @@
 {
   "meta": {
-    "device": "Snapdragon 8 Elite Gen 5 (SM8850)",
+    "device": "Snapdragon 8 Elite Gen 5 (SM8850) 1×HTP",
     "device_model": "PLK110",
     "soc": "SM8850",
-    "os": "Android 16",
+    "os": "Android 16 (API 36) (aarch64)",
     "target": "android",
     "chipset": "qualcomm-snapdragon-8-elite-gen5",
     "hexagon_arch": "v81",
@@ -15,7 +15,58 @@
     "context_length": 4096,
     "date_utc": "2026-08-06T01:46:04Z",
     "iterations": 3,
-    "warmup_iterations": 1
+    "warmup_iterations": 1,
+    "multi_htp": false,
+    "device_world": 1,
+    "physical_htp_count": 1,
+    "system_info": {
+      "board_model": "PLK110",
+      "hostname": "OP60FFL1",
+      "host_ip_hint": "adb:3B161V01BN200000",
+      "soc_machine": "SM8850",
+      "soc_family": "Snapdragon",
+      "soc_id": "QTI",
+      "os_pretty_name": "Android 16",
+      "os": "Android 16 (API 36) (aarch64)",
+      "arch": "aarch64",
+      "kernel_release": "6.12.23-android16-5-g188c695beb6d-ab14367805-4k",
+      "kernel": "Linux localhost 6.12.23-android16-5-g188c695beb6d-ab14367805-4k #1 SMP PREEMPT Fri Oct 31 14:58:19 UTC 2025 aarch64 Toybox",
+      "cpu": {
+        "model_name": "canoe",
+        "vendor": "Qualcomm",
+        "cores": 8,
+        "hardware": "qcom",
+        "platform": "canoe",
+        "build_display": "PLK110_16.0.3.503(CN01)",
+        "build_fingerprint": "OnePlus/PLK110/OP60FFL1:16/BP2A.250605.015/B.53160cd-3105aec-3106389:user/release-keys",
+        "scaling_governor_at_measure": "walt",
+        "scaling_cur_freq_hz": 384000,
+        "scaling_min_freq_hz": 384000,
+        "scaling_max_freq_hz": 1996800
+      },
+      "memory": {
+        "mem_total_kib": 15475004,
+        "mem_total_gib": 14.8,
+        "swap_total_kib": 0
+      },
+      "dsp": {
+        "hexagon_arch": "v81",
+        "domains_used": [
+          "cdsp"
+        ],
+        "android_serial": "3B161V01BN200000"
+      },
+      "power_prep": "device production clocks (no REFFT_* override in smolvlm2 measured config)"
+    },
+    "board": "PLK110",
+    "hostname": "OP60FFL1",
+    "host_ip": "adb:3B161V01BN200000",
+    "os_pretty_name": "Android 16",
+    "kernel": "Linux localhost 6.12.23-android16-5-g188c695beb6d-ab14367805-4k #1 SMP PREEMPT Fri Oct 31 14:58:19 UTC 2025 aarch64 Toybox",
+    "kernel_release": "6.12.23-android16-5-g188c695beb6d-ab14367805-4k",
+    "arch": "aarch64",
+    "soc_family": "Snapdragon",
+    "soc_id": "QTI"
   },
   "configuration": {
     "runtime_flags": {

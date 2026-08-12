@@ -773,10 +773,137 @@ def device_record(meta: dict[str, Any]) -> dict[str, Any]:
         "model_repository": meta["model_repository"],
         "date_utc": meta["date_utc"],
     }
+    # Optional board / system provenance (same shape as lfm2_5_8b_a1b).
+    for key in (
+        "board", "hostname", "host_ip", "os_pretty_name", "kernel",
+        "kernel_release", "arch", "soc_family", "soc_id",
+        "multi_htp", "device_world", "physical_htp_count", "system_info",
+    ):
+        if key in meta and meta[key] is not None:
+            record[key] = meta[key]
     if meta.get("status", "measured") == "measured":
         record["iterations_per_prompt"] = meta["iterations"]
         record["warmup_iterations_per_prompt"] = meta["warmup_iterations"]
     return record
+
+
+def collect_system_info(dev: "Device") -> dict[str, Any]:
+    """Best-effort board system_info via the same transport as the bench."""
+    # Remote Python dumps one JSON object (Linux IQ-9075). Android returns {}.
+    if isinstance(dev.transport, AdbTransport):
+        return {}
+    remote_py = r'''
+import json, platform, subprocess
+from pathlib import Path
+
+def read_text(p, default=""):
+    try:
+        return Path(p).read_text(encoding="utf-8", errors="replace").strip()
+    except Exception:
+        return default
+
+def sh(cmd):
+    try:
+        return subprocess.check_output(cmd, shell=True, text=True, stderr=subprocess.DEVNULL).strip()
+    except Exception:
+        return ""
+
+os_pretty = ""
+for line in read_text("/etc/os-release").splitlines():
+    if line.startswith("PRETTY_NAME="):
+        os_pretty = line.split("=", 1)[1].strip().strip('"')
+        break
+policies = []
+for pol in sorted(Path("/sys/devices/system/cpu/cpufreq").glob("policy*")):
+    if not pol.is_dir():
+        continue
+    def rf(name, pol=pol):
+        return read_text(pol / name)
+    policies.append({
+        "name": pol.name,
+        "governor": rf("scaling_governor"),
+        "cur_hz": int(rf("scaling_cur_freq") or 0) or None,
+        "min_hz": int(rf("scaling_min_freq") or 0) or None,
+        "max_hz": int(rf("scaling_max_freq") or 0) or None,
+    })
+remoteproc = []
+rp = Path("/sys/class/remoteproc")
+if rp.is_dir():
+    for d in sorted(rp.glob("remoteproc*")):
+        remoteproc.append({
+            "name": read_text(d / "name") or d.name,
+            "state": read_text(d / "state"),
+        })
+lscpu = {}
+for line in sh("lscpu").splitlines():
+    if ":" in line:
+        k, v = line.split(":", 1)
+        lscpu[k.strip()] = v.strip()
+mem_total_kib = 0
+for line in read_text("/proc/meminfo").splitlines():
+    if line.startswith("MemTotal:"):
+        mem_total_kib = int(line.split()[1])
+        break
+fastrpc = [n for n in (
+    "/dev/fastrpc-cdsp", "/dev/fastrpc-cdsp1",
+    "/dev/fastrpc-cdsp-secure", "/dev/fastrpc-cdsp1-secure",
+) if Path(n).exists()]
+cdsp_ps = sh("pgrep -a cdsprpcd || true")
+board = read_text("/proc/device-tree/model").replace("\x00", "").strip()
+info = {
+    "board_model": board or None,
+    "hostname": sh("hostname") or platform.node(),
+    "soc_machine": read_text("/sys/devices/soc0/machine") or None,
+    "soc_family": read_text("/sys/devices/soc0/family") or None,
+    "soc_id": read_text("/sys/devices/soc0/soc_id") or None,
+    "os_pretty_name": os_pretty or None,
+    "os": (os_pretty + " (aarch64)") if os_pretty else platform.platform(),
+    "arch": platform.machine(),
+    "kernel_release": platform.release(),
+    "kernel": sh("uname -a") or None,
+    "cpu": {
+        "model_name": lscpu.get("Model name") or lscpu.get("Model"),
+        "vendor": lscpu.get("Vendor ID"),
+        "cores": int(float(lscpu["CPU(s)"])) if lscpu.get("CPU(s)") else None,
+        "threads_per_core": (
+            int(float(lscpu["Thread(s) per core"]))
+            if lscpu.get("Thread(s) per core") else None
+        ),
+        "clusters": int(float(lscpu["Cluster(s)"])) if lscpu.get("Cluster(s)") else None,
+        "max_mhz": float(lscpu["CPU max MHz"]) if lscpu.get("CPU max MHz") else None,
+        "min_mhz": float(lscpu["CPU min MHz"]) if lscpu.get("CPU min MHz") else None,
+        "scaling_governor_at_measure": policies[0]["governor"] if policies else None,
+        "scaling_cur_freq_hz": policies[0]["cur_hz"] if policies else None,
+        "scaling_min_freq_hz": policies[0]["min_hz"] if policies else None,
+        "scaling_max_freq_hz": policies[0]["max_hz"] if policies else None,
+        "cpufreq_policies": policies,
+    },
+    "memory": {
+        "mem_total_kib": mem_total_kib or None,
+        "mem_total_gib": round(mem_total_kib / 1024 / 1024, 1) if mem_total_kib else None,
+        "swap_total_kib": 0,
+    },
+    "dsp": {
+        "hexagon_arch": "v73",
+        "domains_used": ["cdsp"],
+        "remoteproc": remoteproc,
+        "fastrpc_nodes": fastrpc,
+        "cdsprpcd": cdsp_ps.splitlines() if cdsp_ps else [],
+    },
+    "power_prep": "REFFT_HEXAGON_MAX_PERFORMANCE_MODE=1 (+ device max-perf when available)",
+}
+print(json.dumps(info, ensure_ascii=False))
+'''
+    text, rc = dev.transport.shell(f"python3 - <<'PY'\n{remote_py}\nPY", timeout=60)
+    for line in reversed(text.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and line.endswith("}"):
+            try:
+                return json.loads(line)
+            except json.JSONDecodeError:
+                continue
+    return {}
+
 
 
 def write_merged_perf(runs_dir: Path, path: Path) -> None:
@@ -931,7 +1058,9 @@ def main(argv: list[str] | None = None) -> int:
     ident = dev.identity()
     soc, product, os_release = ident["soc"], ident["device_model"], ident["os"]
     marketing, chipset = SOC_TABLE.get(soc, (soc, f"qualcomm-{soc.lower()}"))
-    device_key = args.device_label or f"{marketing} ({soc})"
+    # Align with lfm2_5_8b_a1b: single-HTP is an explicit device name suffix.
+    # GLM text path is world_size=1 only (no dual-HTP pack profile).
+    device_key = args.device_label or f"{marketing} ({soc}) 1×HTP"
 
     print(f"==> device: {product} / {soc} / {os_release} -> {device_key}")
     print(f"==> runtime: refft-hexagon {args.runtime_release} ({args.hexagon_version})")
@@ -1045,11 +1174,20 @@ def main(argv: list[str] | None = None) -> int:
         ],
     }
 
+    print("==> collecting board system_info…")
+    sysinfo = collect_system_info(dev)
+    if sysinfo:
+        print(f"==> system_info: board={sysinfo.get('board_model')} "
+              f"os={sysinfo.get('os_pretty_name')} "
+              f"kernel={sysinfo.get('kernel_release')}")
+    else:
+        print("==> system_info: empty (skipped or failed)", file=sys.stderr)
+
     meta = {
         "device": device_key,
         "device_model": product,
         "soc": soc,
-        "os": os_release,
+        "os": (sysinfo.get("os") if sysinfo else None) or os_release,
         "target": args.target,
         "chipset": chipset,
         "hexagon_arch": args.hexagon_version,
@@ -1062,12 +1200,34 @@ def main(argv: list[str] | None = None) -> int:
         "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "iterations": args.iters,
         "warmup_iterations": args.warmup_iters,
+        # Explicit 1×HTP (same convention as lfm2_5_8b_a1b).
+        "multi_htp": False,
+        "device_world": 1,
+        "physical_htp_count": 1,
     }
+    if sysinfo:
+        meta["system_info"] = sysinfo
+        meta["board"] = sysinfo.get("board_model")
+        meta["hostname"] = sysinfo.get("hostname")
+        meta["host_ip"] = sysinfo.get("host_ip_hint")
+        meta["os_pretty_name"] = sysinfo.get("os_pretty_name")
+        meta["kernel"] = sysinfo.get("kernel")
+        meta["kernel_release"] = sysinfo.get("kernel_release")
+        meta["arch"] = sysinfo.get("arch")
+        meta["soc_family"] = sysinfo.get("soc_family")
+        meta["soc_id"] = sysinfo.get("soc_id")
+        if sysinfo.get("soc_machine"):
+            meta["soc"] = sysinfo["soc_machine"]
+            meta["device_model"] = sysinfo["soc_machine"]
 
     # One run file per device. perf.yaml is always rebuilt from all of them, so
     # measuring a second board appends to the record instead of replacing it.
     runs_dir = args.report_dir / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
+    if sysinfo:
+        (runs_dir / "system_info.json").write_text(
+            json.dumps(sysinfo, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8")
     payload = {"meta": meta, "configuration": config, "results": results}
     runs_path = runs_dir / f"{device_slug(device_key)}.json"
     runs_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
