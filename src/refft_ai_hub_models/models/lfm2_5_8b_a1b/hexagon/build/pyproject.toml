@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "refft-lfm2-5-8b-a1b-hexagon-build"
+version = "0.1.0"
+description = "LFM2.5-8B-A1B quantize + model-build + serving-bundle pipeline for refft-hexagon"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+# Shared operators come from the refft wheel (refft.hexagon.ir / refft.hexagon.ops);
+# LFM-only MoE + short-conv kernels live in this package on top of them.
+dependencies = ["refft", "numpy>=1.21", "torch>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["lfm2_5_8b_a1b*"]
