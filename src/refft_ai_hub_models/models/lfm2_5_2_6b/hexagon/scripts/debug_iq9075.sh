@@ -65,7 +65,7 @@ require_runtime() {
 ensure_venv() {
   [[ -n "${UV_BIN}" && -x "${UV_BIN}" ]] || die "uv not found; install uv or set UV_BIN"
   if [[ ! -x "${VENV_DIR}/bin/python" ]]; then
-    die "venv missing at ${VENV_DIR}; run scripts/install.sh"
+    die "venv missing at ${VENV_DIR}; run scripts/install_iq9075.sh"
   fi
   PYTHON_BIN="${VENV_DIR}/bin/python"
 }

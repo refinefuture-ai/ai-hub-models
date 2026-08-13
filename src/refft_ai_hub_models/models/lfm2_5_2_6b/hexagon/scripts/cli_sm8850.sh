@@ -3,16 +3,16 @@
 #  LFM2.5-2.6B — on-device `refft-hexagon cli --model <RFTB>` (SM8850 / adb)
 #
 #  Usage:
-#      scripts/cli.sh
-#      scripts/cli.sh --prompt "Who are you?" --max-new-tokens 12
-#      scripts/cli.sh --token-ids 1,2,3 --max-new-tokens 1
-#      scripts/cli.sh --ignore-eos --prompt "Who are you?" --max-new-tokens 12
+#      scripts/cli_sm8850.sh
+#      scripts/cli_sm8850.sh --prompt "Who are you?" --max-new-tokens 12
+#      scripts/cli_sm8850.sh --token-ids 1,2,3 --max-new-tokens 1
+#      scripts/cli_sm8850.sh --ignore-eos --prompt "Who are you?" --max-new-tokens 12
 # =============================================================================
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=env.sh
-source "${SCRIPTS_DIR}/env.sh"
+# shellcheck source=env_sm8850.sh
+source "${SCRIPTS_DIR}/env_sm8850.sh"
 
 LOG_FILE=""
 EXTRA=()

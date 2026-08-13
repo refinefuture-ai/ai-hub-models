@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  lfm2_5_2_6b / hexagon — SM8850 (adb, Hexagon v81)
+#  lfm2_5_2_6b / hexagon — IQ-9075 (ssh, Hexagon v73)
+#  Board-pure. SM8850 lives in env_sm8850.sh.
 #
 #  Product path (cli / serve / perf):
 #    on-device `refft-hexagon {cli|serve} --model <single-file .refft>`
-#  Debug path (debug_sm8850.sh only):
+#  Debug path (debug_iq9075.sh only):
 #    host `python -m lfm2_5_2_6b.cli` against `refft-hexagon vm`
 #
 #  Never export REFFT_* model knobs from these scripts.
@@ -27,11 +28,11 @@ REFFT_REPO="${REFFT_REPO:-refinefuture-ai/refft}"
 REFFT_GH_RUN="${REFFT_GH_RUN:-31664968368}"
 REFFT_VERSION="${REFFT_VERSION:-0.6.5.dev672+gbc3f6c0ac}"
 REFFT_WHEEL_NAME="${REFFT_WHEEL_NAME:-refft-${REFFT_VERSION}-py3-none-any.whl}"
-HEXAGON_VERSION="${HEXAGON_VERSION:-v81}"
-REFFT_HEXAGON_ASSET="${REFFT_HEXAGON_ASSET:-refft-hexagon-${REFFT_VERSION}-android-aarch64-${HEXAGON_VERSION}.tar.xz}"
-SKEL_BASENAME="${SKEL_BASENAME:-librefft_hexagon_skel_v81.so}"
-HEXAGON_SO_NAME="${HEXAGON_SO_NAME:-librefft_hexagon_v81.so}"
-ARCH_VERSION="${ARCH_VERSION:-81}"
+HEXAGON_VERSION="${HEXAGON_VERSION:-v73}"
+REFFT_HEXAGON_ASSET="${REFFT_HEXAGON_ASSET:-refft-hexagon-${REFFT_VERSION}-ubuntu-aarch64-${HEXAGON_VERSION}.tar.xz}"
+SKEL_BASENAME="${SKEL_BASENAME:-librefft_hexagon_v73.so}"
+HEXAGON_SO_NAME="${HEXAGON_SO_NAME:-librefft_hexagon_v73.so}"
+ARCH_VERSION="${ARCH_VERSION:-73}"
 
 # -------------------------------------------------------------------- model --
 QUANT_DIR="${QUANT_DIR:-/workspace/research/tmp/LFM2.5-2.6B.refft_aimet_pcq_w4w8_dynamic}"
@@ -42,15 +43,20 @@ PREFILL_CS="${PREFILL_CS:-16,32,64,128}"
 KV_TOKENS="${KV_TOKENS:-1024}"
 PACKAGE_NAME="${PACKAGE_NAME:-LFM2.5-2.6B-w4.refft}"
 
-# -------------------------------------------------------------- SM8850 adb --
-ADB="${ADB:-$(command -v adb || true)}"
-ANDROID_SERIAL="${ANDROID_SERIAL:-}"
-DEVICE_ROOT="${DEVICE_ROOT:-/data/local/tmp/refft_hexagon_lfm2_5_2_6b}"
+# -------------------------------------------------------------- IQ-9075 ssh --
+SSH_HOST="${SSH_HOST:-ubuntu@10.10.0.151}"
+SSH_BIN="${SSH_BIN:-ssh}"
+SSH_OPTS="${SSH_OPTS:--o StrictHostKeyChecking=accept-new -o ConnectTimeout=15}"
+SSH_PASSWORD="${SSH_PASSWORD:-${REFFT_SSH_PASSWORD:-}}"
+
+DEVICE_ROOT="${DEVICE_ROOT:-/tmp/refft_hexagon_lfm2_5_2_6b}"
 DEVICE_PAGES_DIR="${DEVICE_PAGES_DIR:-${DEVICE_ROOT}/pages}"
-DEVICE_VM_PORT="${DEVICE_VM_PORT:-5601}"
-VM_PORT="${VM_PORT:-5611}"
-VM_HOST="${VM_HOST:-127.0.0.1}"
-SERVE_PORT="${SERVE_PORT:-8081}"
+PKG_LIB_DIR="${PKG_LIB_DIR:-/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu}"
+SERVE_PORT="${SERVE_PORT:-8082}"
+# Debug-only VISA VM (must not collide with qwen3_4b 5599 / 8b 5600).
+DEVICE_VM_PORT="${DEVICE_VM_PORT:-5602}"
+VM_PORT="${VM_PORT:-5602}"
+VM_HOST="${VM_HOST:-10.10.0.151}"
 
 # ---------------------------------------------------------------- host dirs --
 WORK_DIR="${WORK_DIR:-${HARDWARE_ROOT}/.work}"
@@ -68,27 +74,39 @@ warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
-adb_cmd() {
-  [[ -n "${ADB}" ]] || die "adb not found; install platform-tools or set ADB"
-  if [[ -n "${ANDROID_SERIAL}" ]]; then
-    "${ADB}" -s "${ANDROID_SERIAL}" "$@"
+ssh_cmd() {
+  if have sshpass && [[ -n "${SSH_PASSWORD}" ]]; then
+    # shellcheck disable=SC2086
+    sshpass -p "${SSH_PASSWORD}" ${SSH_BIN} ${SSH_OPTS} "${SSH_HOST}" "$@"
   else
-    "${ADB}" "$@"
+    # shellcheck disable=SC2086
+    ${SSH_BIN} -o BatchMode=yes ${SSH_OPTS} "${SSH_HOST}" "$@"
+  fi
+}
+
+scp_cmd() {
+  if have sshpass && [[ -n "${SSH_PASSWORD}" ]]; then
+    # shellcheck disable=SC2086
+    sshpass -p "${SSH_PASSWORD}" scp ${SSH_OPTS} "$@"
+  else
+    # shellcheck disable=SC2086
+    scp -o BatchMode=yes ${SSH_OPTS} "$@"
   fi
 }
 
 dev_shell() {
-  adb_cmd shell "$@"
+  [[ -n "${SSH_HOST}" ]] || die "needs SSH_HOST=user@host"
+  ssh_cmd "$@"
 }
 
 dev_push() {
   local local_path="$1" remote_path="$2"
-  adb_cmd push "${local_path}" "${remote_path}" >/dev/null
+  scp_cmd -q "${local_path}" "${SSH_HOST}:${remote_path}"
 }
 
 dev_pull() {
   local remote_path="$1" local_path="$2"
-  adb_cmd pull "${remote_path}" "${local_path}" >/dev/null
+  scp_cmd -q "${SSH_HOST}:${remote_path}" "${local_path}"
 }
 
 dev_mkdir() {
@@ -96,12 +114,8 @@ dev_mkdir() {
 }
 
 require_device() {
-  local n
-  n="$(adb_cmd devices | sed '1d' | grep -cw device || true)"
-  [[ "${n}" -ge 1 ]] || die "no adb device in 'device' state"
-  if [[ -z "${ANDROID_SERIAL}" && "${n}" -gt 1 ]]; then
-    die "multiple adb devices; set ANDROID_SERIAL=<serial>"
-  fi
+  [[ -n "${SSH_HOST}" ]] || die "needs SSH_HOST=user@host"
+  dev_shell true >/dev/null 2>&1 || die "cannot ssh to ${SSH_HOST}"
 }
 
 require_uv() {
@@ -111,7 +125,7 @@ require_uv() {
 ensure_venv() {
   require_uv
   if [[ ! -x "${VENV_DIR}/bin/python" ]]; then
-    die "venv missing at ${VENV_DIR}; run scripts/install.sh"
+    die "venv missing at ${VENV_DIR}; run scripts/install_iq9075.sh"
   fi
   PYTHON_BIN="${VENV_DIR}/bin/python"
 }
@@ -119,20 +133,20 @@ ensure_venv() {
 require_runtime() {
   require_device
   dev_shell "test -x ${DEVICE_ROOT}/bin/refft-hexagon" \
-    || die "runtime missing on device:${DEVICE_ROOT}; run scripts/install.sh"
+    || die "runtime missing on ${SSH_HOST}:${DEVICE_ROOT}; run scripts/install_iq9075.sh"
 }
 
 require_model() {
   require_device
   dev_shell "test -f ${DEVICE_MODEL} && test \$(stat -c%s ${DEVICE_MODEL} 2>/dev/null || echo 0) -gt 1000000" \
-    || die "RFTB missing on device: ${DEVICE_MODEL} (run scripts/export.sh --push)"
+    || die "RFTB missing on device: ${DEVICE_MODEL} (run scripts/export_iq9075.sh --push)"
 }
 
 # Library / FastRPC env for on-device `refft-hexagon cli|serve`. No model knobs.
 device_product_prefix() {
-  printf 'cd %s && LD_LIBRARY_PATH=%s/lib ADSP_LIBRARY_PATH=/:%s/lib DSP_LIBRARY_PATH=%s/lib REFFT_HEXAGON_MODULE_PATH=/%s REFFT_HEXAGON_ARCH_VERSION=%s REFFT_HEXAGON_TEST_DEVICE_ID=0' \
+  printf 'cd %s && LD_LIBRARY_PATH=%s/lib:%s:${LD_LIBRARY_PATH:-} ADSP_LIBRARY_PATH=/:%s/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1 DSP_LIBRARY_PATH=%s/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp REFFT_HEXAGON_MODULE_PATH=/%s REFFT_HEXAGON_ARCH_VERSION=%s REFFT_HEXAGON_TEST_DEVICE_ID=0 REFFT_HEXAGON_PHYSICAL_HTP_COUNT=1 REFFT_HEXAGON_DEVICE_WORLD=1' \
     "${DEVICE_ROOT}" \
-    "${DEVICE_ROOT}" \
+    "${DEVICE_ROOT}" "${PKG_LIB_DIR}" \
     "${DEVICE_ROOT}" \
     "${DEVICE_ROOT}" \
     "${SKEL_BASENAME}" \
@@ -142,7 +156,23 @@ device_product_prefix() {
 # Stop only this package's refft-hexagon (DEVICE_ROOT binary, or our vm).
 stop_our_hexagon() {
   require_device
-  dev_shell "sh -c 'for p in \$(ps -A 2>/dev/null | grep refft-hexagon | grep -v grep | awk \"{print \\\$2}\"); do kill \$p 2>/dev/null; done; true'"
+  dev_shell "bash -s" <<EOS
+set +e
+STAGE='${DEVICE_ROOT}'
+ps -eo pid=,args= | awk -v s="\$STAGE" '
+  /refft-hexagon/ && !/awk/ && (\$0 ~ s || \$0 ~ /refft-hexagon[ ]vm/) {print \$1}
+' | while read -r p; do
+  echo "[env] stop refft-hexagon pid=\$p"
+  kill "\$p" 2>/dev/null || sudo -n kill "\$p" 2>/dev/null
+done
+sleep 1
+ps -eo pid=,args= | awk -v s="\$STAGE" '
+  /refft-hexagon/ && !/awk/ && (\$0 ~ s || \$0 ~ /refft-hexagon[ ]vm/) {print \$1}
+' | while read -r p; do
+  kill -9 "\$p" 2>/dev/null || sudo -n kill -9 "\$p" 2>/dev/null
+done
+true
+EOS
 }
 
 require_vm() {

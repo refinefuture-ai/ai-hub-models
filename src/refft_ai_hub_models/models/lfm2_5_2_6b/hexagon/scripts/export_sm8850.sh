@@ -6,16 +6,16 @@
 #    page_*.bin + programs/{decode,prefill_C*}.bin + embed/norms + tokenizer
 #
 #  Usage:
-#      scripts/export.sh
-#      scripts/export.sh --push
-#      scripts/export.sh --reuse-pages /path/to/page_bins
-#      scripts/export.sh --prefill-Cs 16,32,64,128 --kv-tokens 1024
+#      scripts/export_sm8850.sh
+#      scripts/export_sm8850.sh --push
+#      scripts/export_sm8850.sh --reuse-pages /path/to/page_bins
+#      scripts/export_sm8850.sh --prefill-Cs 16,32,64,128 --kv-tokens 1024
 # =============================================================================
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=env.sh
-source "${SCRIPTS_DIR}/env.sh"
+# shellcheck source=env_sm8850.sh
+source "${SCRIPTS_DIR}/env_sm8850.sh"
 
 PUSH=0
 REUSE_PAGES="${REUSE_PAGES:-}"
@@ -103,6 +103,6 @@ if [[ "${PUSH}" -eq 1 ]]; then
 fi
 
 log "export complete"
-info "cli:   scripts/cli.sh --prompt 'Who are you?'"
-info "perf:  scripts/perf.sh"
-info "serve: scripts/serve.sh start"
+info "cli:   scripts/cli_sm8850.sh --prompt 'Who are you?'"
+info "perf:  scripts/perf_sm8850.sh"
+info "serve: scripts/serve_sm8850.sh start"

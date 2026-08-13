@@ -5,8 +5,10 @@ Copied from `qwen3_4b/hexagon` and adapted for LiquidAI LFM2.5-2.6B
 `refft-hexagon {cli|serve} --model` with a **single-file RFTB**.
 `refft-hexagon vm` is debug only.
 
-This package's product board is Snapdragon 8 Elite Gen 5 (SM8850 / v81)
-over `adb`. IQ-9075 uses `scripts/debug_iq9075.sh` only.
+Product boards are **suffixed scripts** (no BOARD switch):
+
+* SM8850 / adb / v81 — `*_sm8850.sh`
+* IQ-9075 / ssh / v73 — `*_iq9075.sh`
 
 Weight serving matches **qwen3-4b pin-all**, not 8B-A1B paging: all WH-I4
 pages stay mapped, and each decode/prefill binary is one program for all
@@ -17,11 +19,13 @@ hexagon/
   pyproject.toml
   lfm2_5_2_6b/              VISA modeling + export
   scripts/
-    install.sh              uv venv + push android-v81 runtime (sm8850)
-    export.sh               pack page_*.bin + programs/*.bin → *.refft
-    cli.sh                  refft-hexagon cli --model
-    serve.sh                refft-hexagon serve --model
-    perf.sh                 C=64/128 just-fill + Who are you? TTFT/TPS
+    install_sm8850.sh       uv venv + push android-v81 runtime
+    install_iq9075.sh       uv venv + push ubuntu-v73 runtime
+    export_sm8850.sh        pack RFTB + adb push
+    export_iq9075.sh        pack RFTB + ssh push
+    cli_sm8850.sh / cli_iq9075.sh
+    serve_sm8850.sh / serve_iq9075.sh
+    perf_sm8850.sh / perf_iq9075.sh
     debug_sm8850.sh         adb vm + python -m lfm2_5_2_6b.cli
     debug_iq9075.sh         ssh vm + python -m lfm2_5_2_6b.cli
 ```
@@ -29,26 +33,29 @@ hexagon/
 ## Flow
 
 Bring-up order: **quantize safetensors → debug on `refft-hexagon vm` → only then
-`export.sh` (RFTB)**. Programs go into the RFTB after generate works.
+export (RFTB)**. Programs go into the RFTB after generate works.
+
+SM8850:
 
 ```bash
 cd src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon
-scripts/install.sh
-# 1. device VISA VM
+scripts/install_sm8850.sh
 scripts/debug_sm8850.sh vm start
-# 2. host Python against QUANT_DIR safetensors
 scripts/debug_sm8850.sh cli --prompt "Who are you?"
-# 3. after debug generate is clean:
-scripts/export.sh --push
-scripts/cli.sh --prompt "Who are you?"
-scripts/perf.sh
+scripts/export_sm8850.sh --push
+scripts/cli_sm8850.sh --prompt "Who are you?"
+scripts/perf_sm8850.sh
 ```
 
-IQ-9075 (ssh / v73):
+IQ-9075 (`ubuntu@10.10.0.151`):
 
 ```bash
+scripts/install_iq9075.sh
 scripts/debug_iq9075.sh vm start
 scripts/debug_iq9075.sh cli --prompt "Who are you?"
+scripts/export_iq9075.sh --push
+scripts/cli_iq9075.sh --prompt "Who are you?"
+scripts/perf_iq9075.sh
 ```
 
 ## Rules
@@ -58,7 +65,7 @@ scripts/debug_iq9075.sh cli --prompt "Who are you?"
    (`[metrics.genie.*]`).
 3. Modeling / export emit programs only through `refft.hexagon.ops`.
 4. Hexagon DSP is exclusive. `cli` / `serve` / `perf` stop our `vm`;
-   `debug_sm8850.sh vm start` stops our product serve. Ask before killing anyone else.
+   `debug_*.sh vm start` stops our product serve. Ask before killing anyone else.
 
 ## SM8850 (2026-08-13)
 
@@ -83,6 +90,19 @@ Latest (`reports/runs/20260813_003333.json`):
 | TTFT | 127.0 ms | Who are you? (13→C=16) |
 | decode TPS | 31.82 | same, max_new=12 ignore_eos |
 | TPOT | 31.4 ms | same |
+
+## IQ-9075 (2026-08-13)
+
+Same RFTB, product `refft-hexagon` ubuntu-aarch64-v73 on `ubuntu@10.10.0.151`.
+CPU already at performance 2.36 GHz. Latest (`reports/runs/20260813_005123.json`):
+
+| Axis | Value | Run |
+|------|-------|-----|
+| prefill C=64 | 110.86 tok/s | just-filled 64 |
+| prefill C=128 | 116.92 tok/s | just-filled 128 |
+| TTFT | 206.2 ms | Who are you? (13→C=16) |
+| decode TPS | 27.07 | same, max_new=12 ignore_eos |
+| TPOT | 36.9 ms | same |
 
 Bring-up notes:
 

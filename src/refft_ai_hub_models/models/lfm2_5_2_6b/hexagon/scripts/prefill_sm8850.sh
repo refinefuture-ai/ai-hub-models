@@ -3,15 +3,15 @@
 #  LFM2.5-2.6B — prefill operators via refft.hexagon.ops on refft-hexagon vm
 #
 #  Usage:
-#      scripts/prefill.sh
-#      scripts/prefill.sh --only rmsnorm,rope --m 12
-#      scripts/prefill.sh --smoke
+#      scripts/prefill_sm8850.sh
+#      scripts/prefill_sm8850.sh --only rmsnorm,rope --m 12
+#      scripts/prefill_sm8850.sh --smoke
 # =============================================================================
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=env.sh
-source "${SCRIPTS_DIR}/env.sh"
+# shellcheck source=env_sm8850.sh
+source "${SCRIPTS_DIR}/env_sm8850.sh"
 
 ensure_venv
 require_device

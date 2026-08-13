@@ -1,0 +1,333 @@
+{
+  "name": "Snapdragon 8 Elite Gen 5 (SM8850) 1\u00d7HTP",
+  "entry": {
+    "status": "measured",
+    "device_model": "PLK110",
+    "soc": "SM8850",
+    "board": "PLK110",
+    "hostname": "OP60FFL1",
+    "host_ip": null,
+    "os": "Android 16 (aarch64)",
+    "os_pretty_name": "Android 16",
+    "kernel": "6.12.23-android16-5-g188c695beb6d-ab14367805-4k",
+    "kernel_release": "6.12.23-android16-5-g188c695beb6d-ab14367805-4k",
+    "arch": "aarch64",
+    "chipset": "qualcomm-sm8850",
+    "soc_family": "QTI",
+    "soc_id": "SM8850",
+    "hexagon_arch": "v81",
+    "target": "android",
+    "runtime": "refft-hexagon (product binary + LFM2.5-2.6B-w4.refft)",
+    "runtime_release": "0.6.5.dev672+gbc3f6c0ac",
+    "runtime_run": "https://github.com/refinefuture-ai/refft/actions/runs/31664968368",
+    "runtime_binary": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/bin/refft-hexagon",
+    "runtime_skel": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/lib/librefft_hexagon_skel_v81.so",
+    "model_package": "LFM2.5-2.6B-w4.refft",
+    "model_repository": "device:/data/local/tmp/refft_hexagon_lfm2_5_2_6b/LFM2.5-2.6B-w4.refft",
+    "date_utc": "2026-08-13T07:33:52Z",
+    "iterations_per_prompt": 1,
+    "warmup_iterations_per_prompt": 0,
+    "multi_htp": false,
+    "device_world": 1,
+    "physical_htp_count": 1,
+    "source_run": "reports/runs/20260813_003333.json",
+    "system_info": {
+      "board_model": "PLK110",
+      "soc_machine": "SM8850",
+      "soc_family": "QTI",
+      "soc_id": "SM8850",
+      "cpu": {
+        "model_name": "SM8850",
+        "vendor": "Qualcomm",
+        "cores": null,
+        "threads_per_core": null,
+        "clusters": null,
+        "max_mhz": null,
+        "min_mhz": null,
+        "scaling_governor_at_measure": "walt",
+        "scaling_cur_freq_hz": 384000,
+        "scaling_min_freq_hz": 384000,
+        "scaling_max_freq_hz": 1996800,
+        "cpufreq_policies": [
+          {
+            "name": "policy0",
+            "governor": "walt",
+            "cur_hz": 384000,
+            "min_hz": 384000,
+            "max_hz": 1996800
+          },
+          {
+            "name": "policy6",
+            "governor": "walt",
+            "cur_hz": 883200,
+            "min_hz": 883200,
+            "max_hz": 2438400
+          }
+        ]
+      },
+      "memory": {
+        "mem_total_kib": 15475004,
+        "mem_total_gib": 14.8,
+        "swap_total_kib": 9961468
+      },
+      "dsp": {
+        "hexagon_arch": "v81",
+        "domains_used": [
+          "cdsp"
+        ],
+        "remoteproc": [],
+        "fastrpc_nodes": [],
+        "cdsprpcd": null
+      },
+      "kernel": {
+        "release": "6.12.23-android16-5-g188c695beb6d-ab14367805-4k",
+        "uname": "Linux version 6.12.23-android16-5-g188c695beb6d-ab14367805-4k (kleaf@build-host) (Android (14043575, +pgo, +bolt, +lto, +mlgo, based on r536225) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project b3a530ec6537146650e42be89f1089e9a3588460), LLD 19.0.1) #1 SMP PREEMPT Fri Oct 31 14:58:19 UTC 2025"
+      },
+      "power_prep": "adb product cli; Android performance-mode writes often denied"
+    },
+    "configuration": {
+      "runtime_flags": {
+        "cli": "refft-hexagon cli",
+        "model": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/LFM2.5-2.6B-w4.refft",
+        "world_size": 1,
+        "print_perf_metrics": true,
+        "device_id": 0
+      },
+      "runtime_environment": {
+        "LD_LIBRARY_PATH": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/lib",
+        "DSP_LIBRARY_PATH": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/lib",
+        "ADSP_LIBRARY_PATH": "/:/data/local/tmp/refft_hexagon_lfm2_5_2_6b/lib",
+        "REFFT_HEXAGON_MODULE_PATH": "/librefft_hexagon_skel_v81.so",
+        "REFFT_HEXAGON_ARCH_VERSION": "81",
+        "REFFT_HEXAGON_TEST_DEVICE_ID": 0,
+        "REFFT_HEXAGON_PHYSICAL_HTP_COUNT": 1,
+        "REFFT_HEXAGON_DEVICE_WORLD": 1,
+        "prep": [
+          "stop this package's refft-hexagon vm"
+        ]
+      },
+      "schedule": {
+        "note": "1\u00d7HTP product path: prefill_C{16,32,64,128} + decode. Official prefill at just-filled C=64/128; TTFT+TPS from \"Who are you?\" max_new=12 ignore_eos.",
+        "prefill": "pin-all single-image prefill_C*; just-filled token_ids at C=64 and C=128",
+        "decode": "pin-all single-image decode; \"Who are you?\" chat-templated token_ids, ignore_eos",
+        "weight_schedule": "pin_all",
+        "program_impl": "single_image",
+        "power_mode": "max performance"
+      },
+      "bundle": {
+        "device_world_profile": 1,
+        "programs": [
+          "decode",
+          "prefill_C16",
+          "prefill_C32",
+          "prefill_C64",
+          "prefill_C128"
+        ],
+        "layers": 30,
+        "kv_capacity_tokens": 1024,
+        "prefill_programs": 4,
+        "prefill_chunk_tokens_in_bundle": [
+          16,
+          32,
+          64,
+          128
+        ],
+        "multi_htp_pack": false,
+        "multi_htp_note": "This device entry is world_size=1 only (no 2\u00d7HTP pack).",
+        "package_bytes": 2060530731
+      },
+      "harness": {
+        "iterations_recorded": 1,
+        "warmup_iterations_discarded": 0,
+        "aggregation": "single measurement",
+        "prompts": [
+          "just-filled token_ids C=64",
+          "just-filled token_ids C=128",
+          "\"Who are you?\" (chat-templated token_ids, ignore_eos)"
+        ]
+      },
+      "metrics_source": {
+        "note": "Product [metrics.*] lines only (Genie / vLLM-aligned). Init is not TTFT.",
+        "tokens_per_second": "metrics.vllm.throughput decode_tps_from_tpot / metrics.genie.query.kpis token_generation_rate",
+        "time_to_first_token_milliseconds": "metrics.genie.query.kpis time_to_first_token_ms",
+        "prefill_tokens_per_second": "metrics.genie.query.kpis prompt_processing_rate",
+        "prompt_tokens": "metrics.genie.query.kpis num_prompt_tokens",
+        "generated_tokens": "metrics.genie.query.kpis num_generated_tokens",
+        "end_to_end_milliseconds": "metrics.genie.query GenieDialog_query duration_ms",
+        "model_load_milliseconds": "metrics.genie.create GenieDialog_create init_time_ms"
+      },
+      "known_issues": [
+        {
+          "id": "visa_server_mutex",
+          "summary": "Always stop this package's refft-hexagon vm before product cli/perf."
+        }
+      ]
+    }
+  },
+  "refft": {
+    "llm_metrics": [
+      {
+        "context_length": 1024,
+        "tokens_per_second": 31.82,
+        "tokens_per_second_peak": 31.82,
+        "time_to_first_token_range_milliseconds": {
+          "min": 126.96,
+          "max": 126.96
+        },
+        "prefill_tokens_per_second_peak": 149.96,
+        "model_load_milliseconds": 2771.65
+      }
+    ],
+    "best": {
+      "note": "Best single measurement per axis for this device (1\u00d7HTP only).",
+      "text_prefill": {
+        "prompt_id": "prefill_c128",
+        "kind": "text",
+        "prompt_tokens": 128,
+        "prefill_c": 128,
+        "prefill_mode": "just_filled",
+        "generated_tokens": 1,
+        "prefill_tokens_per_second": 149.96,
+        "time_to_first_token_milliseconds": 853.54
+      },
+      "text_decode": {
+        "prompt_id": "who_are_you",
+        "kind": "text",
+        "prompt_tokens": 13,
+        "prefill_c": 16,
+        "prefill_mode": "padded_prefill_C",
+        "generated_tokens": 12,
+        "tokens_per_second": 31.82,
+        "time_per_output_token_milliseconds": 31.42,
+        "time_to_first_token_milliseconds": 126.96
+      }
+    },
+    "measurements": [
+      {
+        "id": "prefill_c64",
+        "kind": "text",
+        "prompt_tokens": 64,
+        "prefill_c": 64,
+        "prefill_mode": "just_filled",
+        "max_new_tokens": 1,
+        "generated_tokens": 1,
+        "time_to_first_token_milliseconds": 446.71,
+        "prefill_tokens_per_second": 143.27,
+        "decode_tokens_per_second": null,
+        "time_per_output_token_milliseconds": null,
+        "end_to_end_milliseconds": 446.75,
+        "log": "reports/logs/prefill_c64_20260813_003333.log",
+        "metrics": {
+          "genie.create": {
+            "event": "GenieDialog_create",
+            "init_time_ms": 7519.39
+          },
+          "genie.query": {
+            "event": "GenieDialog_query",
+            "duration_ms": 446.75
+          },
+          "genie.query.kpis": {
+            "num_prompt_tokens": 64,
+            "prompt_processing_rate": 143.27,
+            "time_to_first_token_ms": 446.71,
+            "num_generated_tokens": 1,
+            "token_generation_rate": 0.0,
+            "token_generation_time_ms": 0.0
+          },
+          "vllm.throughput": {
+            "request_throughput": 2.24,
+            "output_throughput": 2.24,
+            "total_token_throughput": 145.49,
+            "decode_tps_from_tpot": 0.0
+          }
+        },
+        "just_filled": true,
+        "source": "metrics.genie.query.kpis"
+      },
+      {
+        "id": "prefill_c128",
+        "kind": "text",
+        "prompt_tokens": 128,
+        "prefill_c": 128,
+        "prefill_mode": "just_filled",
+        "max_new_tokens": 1,
+        "generated_tokens": 1,
+        "time_to_first_token_milliseconds": 853.54,
+        "prefill_tokens_per_second": 149.96,
+        "decode_tokens_per_second": null,
+        "time_per_output_token_milliseconds": null,
+        "end_to_end_milliseconds": 853.55,
+        "log": "reports/logs/prefill_c128_20260813_003333.log",
+        "metrics": {
+          "genie.create": {
+            "event": "GenieDialog_create",
+            "init_time_ms": 2864.02
+          },
+          "genie.query": {
+            "event": "GenieDialog_query",
+            "duration_ms": 853.55
+          },
+          "genie.query.kpis": {
+            "num_prompt_tokens": 128,
+            "prompt_processing_rate": 149.96,
+            "time_to_first_token_ms": 853.54,
+            "num_generated_tokens": 1,
+            "token_generation_rate": 0.0,
+            "token_generation_time_ms": 0.0
+          },
+          "vllm.throughput": {
+            "request_throughput": 1.17,
+            "output_throughput": 1.17,
+            "total_token_throughput": 151.13,
+            "decode_tps_from_tpot": 0.0
+          }
+        },
+        "just_filled": true,
+        "source": "metrics.genie.query.kpis"
+      },
+      {
+        "id": "who_are_you",
+        "kind": "text",
+        "prompt_tokens": 13,
+        "prefill_c": 16,
+        "prefill_mode": "padded_prefill_C",
+        "max_new_tokens": 12,
+        "generated_tokens": 12,
+        "time_to_first_token_milliseconds": 126.96,
+        "prefill_tokens_per_second": 102.4,
+        "decode_tokens_per_second": 31.82,
+        "time_per_output_token_milliseconds": 31.42,
+        "end_to_end_milliseconds": 472.63,
+        "log": "reports/logs/who_are_you_20260813_003333.log",
+        "metrics": {
+          "genie.create": {
+            "event": "GenieDialog_create",
+            "init_time_ms": 2771.65
+          },
+          "genie.query": {
+            "event": "GenieDialog_query",
+            "duration_ms": 472.63
+          },
+          "genie.query.kpis": {
+            "num_prompt_tokens": 13,
+            "prompt_processing_rate": 102.4,
+            "time_to_first_token_ms": 126.96,
+            "num_generated_tokens": 12,
+            "token_generation_rate": 31.82,
+            "token_generation_time_ms": 345.67
+          },
+          "vllm.throughput": {
+            "request_throughput": 2.12,
+            "output_throughput": 25.39,
+            "total_token_throughput": 52.9,
+            "decode_tps_from_tpot": 31.82
+          }
+        },
+        "prompt": "Who are you?",
+        "ignore_eos": true,
+        "source": "metrics.genie.query.kpis"
+      }
+    ]
+  },
+  "date_utc": "2026-08-13T07:33:52Z"
+}

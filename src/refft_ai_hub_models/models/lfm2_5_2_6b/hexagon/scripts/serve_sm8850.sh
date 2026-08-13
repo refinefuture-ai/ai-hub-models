@@ -3,17 +3,17 @@
 #  LFM2.5-2.6B — on-device `refft-hexagon serve --model <RFTB>` (SM8850 / adb)
 #
 #  Usage:
-#      scripts/serve.sh start
-#      scripts/serve.sh stop
-#      scripts/serve.sh restart
-#      scripts/serve.sh status
-#      scripts/serve.sh logs
+#      scripts/serve_sm8850.sh start
+#      scripts/serve_sm8850.sh stop
+#      scripts/serve_sm8850.sh restart
+#      scripts/serve_sm8850.sh status
+#      scripts/serve_sm8850.sh logs
 # =============================================================================
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=env.sh
-source "${SCRIPTS_DIR}/env.sh"
+# shellcheck source=env_sm8850.sh
+source "${SCRIPTS_DIR}/env_sm8850.sh"
 
 CMD="${1:-status}"
 shift || true
@@ -77,5 +77,5 @@ case "${CMD}" in
   status)  status_serve ;;
   logs)    logs_serve ;;
   -h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}" ;;
-  *) die "usage: scripts/serve.sh {start|stop|restart|status|logs}" ;;
+  *) die "usage: scripts/serve_sm8850.sh {start|stop|restart|status|logs}" ;;
 esac

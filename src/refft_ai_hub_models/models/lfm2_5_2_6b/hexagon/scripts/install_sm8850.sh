@@ -13,18 +13,18 @@
 #  `scripts/debug_sm8850.sh vm start` is the debug-only VISA server.
 #
 #  Usage:
-#      scripts/install.sh
-#      scripts/install.sh --gh-run 31664968368
-#      scripts/install.sh --serial <adb-serial>
-#      scripts/install.sh --skip-python
-#      scripts/install.sh --skip-runtime
-#      scripts/install.sh --force
+#      scripts/install_sm8850.sh
+#      scripts/install_sm8850.sh --gh-run 31664968368
+#      scripts/install_sm8850.sh --serial <adb-serial>
+#      scripts/install_sm8850.sh --skip-python
+#      scripts/install_sm8850.sh --skip-runtime
+#      scripts/install_sm8850.sh --force
 # =============================================================================
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=env.sh
-source "${SCRIPTS_DIR}/env.sh"
+# shellcheck source=env_sm8850.sh
+source "${SCRIPTS_DIR}/env_sm8850.sh"
 
 SKIP_PYTHON=0
 SKIP_RUNTIME=0
@@ -187,10 +187,10 @@ main() {
   fi
   smoke
   log "install complete"
-  info "export:  scripts/export.sh --push"
-  info "cli:     scripts/cli.sh --prompt 'Who are you?'"
-  info "perf:    scripts/perf.sh"
-  info "serve:   scripts/serve.sh start"
+  info "export:  scripts/export_sm8850.sh --push"
+  info "cli:     scripts/cli_sm8850.sh --prompt 'Who are you?'"
+  info "perf:    scripts/perf_sm8850.sh"
+  info "serve:   scripts/serve_sm8850.sh start"
   info "debug:   scripts/debug_sm8850.sh vm start"
 }
 

@@ -1,6 +1,6 @@
 # Hardware package: Qualcomm Hexagon NPU via refft-hexagon.
 # Model introduction: ../spec.yaml
-# Measured numbers: ./perf.yaml (from reports/runs/ + scripts/perf.sh)
+# Measured numbers: ./perf.yaml (from reports/runs/ + scripts/perf_sm8850.sh / perf_iq9075.sh)
 hardware: hexagon
 runtime: refft-hexagon
 status: measured
@@ -9,12 +9,13 @@ headline: LFM2.5-2.6B on Hexagon HTP via refft-hexagon cli --model (single-file 
 technical_details:
   Execution: >
     Product path is on-device `refft-hexagon cli|serve --model <file.refft>`.
-    scripts/export.sh emits weight pages and prefill/decode programs into one
-    RFTB file. `refft-hexagon vm` is debug-only (scripts/debug_sm8850.sh).
+    scripts/export_sm8850.sh / export_iq9075.sh emit weight pages and
+    prefill/decode programs into one RFTB file. `refft-hexagon vm` is
+    debug-only (scripts/debug_sm8850.sh / debug_iq9075.sh).
     Short-conv muls use f32 VZIP on v81 (f16 VZIP MUL AEE_UNKNOWN on this skel).
   TTFT: '[metrics.genie.query.kpis] time_to_first_token_ms from chat-wrapped "Who are you?"'
   Response Rate: '[metrics.genie.query.kpis] token_generation_rate from chat-wrapped "Who are you?"'
-  Build: 'hexagon/ is a uv project; scripts/export.sh writes the RFTB'
+  Build: 'hexagon/ is a uv project; scripts/export_sm8850.sh / export_iq9075.sh write the RFTB'
 
 supported_platforms:
 - runtime: refft-hexagon
@@ -29,7 +30,8 @@ supported_platforms:
   arch: arm64
   hexagon_arch: v73
   package: refft-hexagon-*-ubuntu-aarch64-v73.tar.xz
-  status: package-available
+  status: verified
+  tested_on: Dragonwing IQ-9075 (QCS9075)
 - runtime: refft-hexagon
   os: Windows
   arch: arm64
@@ -39,6 +41,7 @@ supported_platforms:
 
 supported_chipsets:
 - qualcomm-sm8850
+- qualcomm-qcs9075
 
 blocked_chipsets: []
 
@@ -64,6 +67,7 @@ model_package:
   precision: w4+fp16 PCQ
   weights: LFM2.5-2.6B.refft_aimet_pcq_w4w8_dynamic
   on_device_default_android: /data/local/tmp/refft_hexagon_lfm2_5_2_6b/LFM2.5-2.6B-w4.refft
+  on_device_default_linux: /tmp/refft_hexagon_lfm2_5_2_6b/LFM2.5-2.6B-w4.refft
 
 llm_details:
   refft_compatible: true

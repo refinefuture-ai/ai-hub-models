@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  LFM2.5-2.6B — official product metrics via `refft-hexagon cli --model`
+#  LFM2.5-2.6B — official product metrics on IQ-9075 (ssh / v73)
 #
 #  Three separate measurements (not mixed into one run):
 #
@@ -8,27 +8,19 @@
 #    prefill C=128  exact 128 token_ids, just-fills prefill_C128
 #    TTFT + TPS     "Who are you?"  max_new_tokens=12  ignore_eos
 #
-#  Prefill speed = [metrics.genie.query.kpis] prompt_processing_rate
-#                  from the just-filled C=64 / C=128 runs only.
-#  TTFT          = [metrics.genie.query.kpis] time_to_first_token_ms
-#                  from the short "Who are you?" run (not from C=64/128).
-#  Decode TPS    = [metrics.genie.query.kpis] token_generation_rate
-#                  from the same short run (max_new=12, ignore_eos).
-#
 #  Usage:
-#      scripts/perf.sh
-#      scripts/perf.sh --serial <adb-serial>
+#      scripts/perf_iq9075.sh
 # =============================================================================
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=env.sh
-source "${SCRIPTS_DIR}/env.sh"
+# shellcheck source=env_iq9075.sh
+source "${SCRIPTS_DIR}/env_iq9075.sh"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --serial) ANDROID_SERIAL="$2"; shift 2 ;;
-    -h|--help)  sed -n '2,24p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    --ssh-host) SSH_HOST="$2"; shift 2 ;;
+    -h|--help)  sed -n '2,16p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
@@ -47,15 +39,15 @@ n128="$(awk -F, '{print NF}' <<<"${IDS128}")"
 [[ "${n64}" == "64" ]] || die "expected 64 token ids, got ${n64}"
 [[ "${n128}" == "128" ]] || die "expected 128 token ids, got ${n128}"
 
-LOG64="${REPORT_DIR}/logs/prefill_c64_${STAMP}.log"
-LOG128="${REPORT_DIR}/logs/prefill_c128_${STAMP}.log"
-LOGWHO="${REPORT_DIR}/logs/who_are_you_${STAMP}.log"
+LOG64="${REPORT_DIR}/logs/prefill_c64_iq9075_${STAMP}.log"
+LOG128="${REPORT_DIR}/logs/prefill_c128_iq9075_${STAMP}.log"
+LOGWHO="${REPORT_DIR}/logs/who_are_you_iq9075_${STAMP}.log"
 
 run_one() {
   local name="$1" log="$2"; shift 2
-  log "${name} → ${log}"
+  log "${name} iq9075 → ${log}"
   set +e
-  "${SCRIPTS_DIR}/cli.sh" --print-perf-metrics --log "${log}" "$@"
+  "${SCRIPTS_DIR}/cli_iq9075.sh" --print-perf-metrics --log "${log}" "$@"
   local rc=$?
   set -e
   return "${rc}"
@@ -68,7 +60,7 @@ run_one who_are_you "${LOGWHO}" --ignore-eos --prompt "Who are you?" --max-new-t
 
 RUN_JSON="${REPORT_DIR}/runs/${STAMP}.json"
 log "record metrics → ${RUN_JSON}"
-export REFFT_VERSION REFFT_GH_RUN DEVICE_ROOT DEVICE_MODEL ANDROID_SERIAL ADB
+export REFFT_VERSION REFFT_GH_RUN SSH_HOST DEVICE_ROOT DEVICE_MODEL
 "${PYTHON_BIN}" - "${RUN_JSON}" "${DEVICE_MODEL}" "${LOG64}" "${LOG128}" "${LOGWHO}" <<'PY'
 import json, os, re, sys
 from pathlib import Path
@@ -204,11 +196,13 @@ PY
 PARSE_RC=$?
 
 if [[ "${PARSE_RC}" -eq 0 ]]; then
-  log "append perf.yaml (SM8850 1×HTP)"
+  log "append perf.yaml (IQ-9075 1×HTP)"
   "${PYTHON_BIN}" "${SCRIPTS_DIR}/write_perf_yaml.py" \
     --run-json "${RUN_JSON}" \
     --perf-yaml "${HARDWARE_ROOT}/perf.yaml" \
     --hardware-root "${HARDWARE_ROOT}" \
+    --device iq9075 \
+    --ssh-host "${SSH_HOST}" \
     --device-root "${DEVICE_ROOT}" \
     --device-model "${DEVICE_MODEL}"
 fi

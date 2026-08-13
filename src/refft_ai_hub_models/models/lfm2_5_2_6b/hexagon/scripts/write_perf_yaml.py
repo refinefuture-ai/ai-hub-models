@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -21,13 +22,36 @@ from typing import Any
 
 COMPONENT = "LFM2.5-2.6B"
 PACKAGE_NAME = "LFM2.5-2.6B-w4.refft"
-CHIPSET = "qualcomm-sm8850"
-DEVICE_NAME = "Snapdragon 8 Elite Gen 5 (SM8850) 1×HTP"
 DEFAULT_RUNTIME_RELEASE = "0.6.5.dev672+gbc3f6c0ac"
 DEFAULT_RUNTIME_RUN = (
     "https://github.com/refinefuture-ai/refft/actions/runs/31664968368"
 )
 PROGRAMS = ["decode", "prefill_C16", "prefill_C32", "prefill_C64", "prefill_C128"]
+PROFILES: dict[str, dict[str, Any]] = {
+    "sm8850": {
+        "key": "Snapdragon 8 Elite Gen 5 (SM8850) 1×HTP",
+        "chipset": "qualcomm-sm8850",
+        "hexagon_arch": "v81",
+        "arch_version": "81",
+        "target": "android",
+        "skel": "librefft_hexagon_skel_v81.so",
+        "collect": "adb",
+        "sysinfo_name": "system_info_sm8850.json",
+        "frag_name": "device_sm8850.json",
+    },
+    "iq9075": {
+        "key": "Dragonwing IQ-9075 (QCS9075) 1×HTP",
+        "chipset": "qualcomm-qcs9075",
+        "hexagon_arch": "v73",
+        "arch_version": "73",
+        "target": "linux",
+        "skel": "librefft_hexagon_v73.so",
+        "collect": "ssh",
+        "sysinfo_name": "system_info_iq9075.json",
+        "frag_name": "device_iq9075.json",
+        "pkg_lib": "/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu",
+    },
+}
 
 
 def _rel(path: str, hardware: Path) -> str:
@@ -212,6 +236,208 @@ def collect_system_info_adb(
     }
 
 
+def ssh_shell(host: str, cmd: str, password: str = "", timeout: int = 60) -> tuple[str, int]:
+    argv = [
+        "ssh",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", "ConnectTimeout=20",
+        "-o", "BatchMode=yes",
+        host,
+        cmd,
+    ]
+    if password:
+        import shutil
+
+        if shutil.which("sshpass"):
+            argv = [
+                "sshpass", "-p", password, "ssh",
+                "-o", "StrictHostKeyChecking=accept-new",
+                "-o", "ConnectTimeout=20",
+                host,
+                cmd,
+            ]
+    proc = subprocess.run(argv, capture_output=True, timeout=timeout, check=False)
+    stdout = (proc.stdout or b"").decode("utf-8", errors="replace")
+    stderr = (proc.stderr or b"").decode("utf-8", errors="replace")
+    return stdout + stderr, proc.returncode
+
+
+def collect_system_info_ssh(
+    host: str,
+    password: str,
+    *,
+    device_root: str,
+    model_path: str,
+    host_ip_hint: str = "",
+) -> dict[str, Any]:
+    remote_py = r'''
+import json, os, platform, subprocess
+from pathlib import Path
+
+def read_text(p, default=""):
+    try:
+        return Path(p).read_text(encoding="utf-8", errors="replace").strip()
+    except Exception:
+        return default
+
+def sh(cmd):
+    try:
+        return subprocess.check_output(cmd, shell=True, text=True, stderr=subprocess.DEVNULL).strip()
+    except Exception:
+        return ""
+
+os_pretty = ""
+for line in read_text("/etc/os-release").splitlines():
+    if line.startswith("PRETTY_NAME="):
+        os_pretty = line.split("=", 1)[1].strip().strip('"')
+        break
+
+policies = []
+for pol in sorted(Path("/sys/devices/system/cpu/cpufreq").glob("policy*")):
+    if not pol.is_dir():
+        continue
+    def rf(name, _pol=pol):
+        return read_text(_pol / name)
+    policies.append({
+        "name": pol.name,
+        "governor": rf("scaling_governor"),
+        "cur_hz": int(rf("scaling_cur_freq") or 0) or None,
+        "min_hz": int(rf("scaling_min_freq") or 0) or None,
+        "max_hz": int(rf("scaling_max_freq") or 0) or None,
+    })
+
+remoteproc = []
+rp = Path("/sys/class/remoteproc")
+if rp.is_dir():
+    for d in sorted(rp.glob("remoteproc*")):
+        remoteproc.append({
+            "name": read_text(d / "name") or d.name,
+            "state": read_text(d / "state"),
+        })
+
+lscpu = {}
+for line in sh("lscpu").splitlines():
+    if ":" not in line:
+        continue
+    k, v = line.split(":", 1)
+    lscpu[k.strip()] = v.strip()
+
+mem_total_kib = 0
+swap_total_kib = 0
+for line in read_text("/proc/meminfo").splitlines():
+    parts = line.split()
+    if line.startswith("MemTotal:") and len(parts) >= 2:
+        mem_total_kib = int(parts[1])
+    elif line.startswith("SwapTotal:") and len(parts) >= 2:
+        swap_total_kib = int(parts[1])
+
+fastrpc = []
+for n in ("/dev/fastrpc-cdsp", "/dev/fastrpc-cdsp1",
+          "/dev/fastrpc-cdsp-secure", "/dev/fastrpc-cdsp1-secure"):
+    if Path(n).exists():
+        fastrpc.append(n)
+
+cdsp_ps = sh("pgrep -a cdsprpcd || true")
+device_root = os.environ.get("COLLECT_DEVICE_ROOT", "/tmp/refft_hexagon_lfm2_5_2_6b")
+model_path = os.environ.get("COLLECT_MODEL_PATH", "")
+bin_path = str(Path(device_root) / "bin" / "refft-hexagon")
+skel_path = str(Path(device_root) / "lib" / "librefft_hexagon_v73.so")
+
+pack = {}
+mp = Path(model_path) if model_path else None
+if mp and mp.is_file():
+    pack = {
+        "model": "lfm2_5_2_6b",
+        "package": mp.name,
+        "bytes": mp.stat().st_size,
+        "kind": "rftb",
+    }
+
+board = read_text("/proc/device-tree/model") or sh("cat /proc/device-tree/model 2>/dev/null")
+board = board.replace("\x00", "").strip()
+
+info = {
+    "board_model": board or None,
+    "hostname": sh("hostname") or platform.node(),
+    "host_ip_hint": os.environ.get("COLLECT_HOST_IP", ""),
+    "soc_machine": read_text("/sys/devices/soc0/machine") or None,
+    "soc_family": read_text("/sys/devices/soc0/family") or None,
+    "soc_id": read_text("/sys/devices/soc0/soc_id") or None,
+    "os_pretty_name": os_pretty or None,
+    "os": (f"{os_pretty} ({platform.machine()})" if os_pretty else platform.platform()),
+    "arch": platform.machine(),
+    "kernel_release": platform.release(),
+    "kernel": sh("uname -a") or None,
+    "cpu": {
+        "model_name": lscpu.get("Model name") or lscpu.get("Model"),
+        "vendor": lscpu.get("Vendor ID"),
+        "cores": int(float(lscpu["CPU(s)"])) if lscpu.get("CPU(s)") else None,
+        "threads_per_core": (
+            int(float(lscpu["Thread(s) per core"]))
+            if lscpu.get("Thread(s) per core") else None
+        ),
+        "clusters": (
+            int(float(lscpu["Cluster(s)"])) if lscpu.get("Cluster(s)") else None
+        ),
+        "max_mhz": (
+            float(lscpu["CPU max MHz"]) if lscpu.get("CPU max MHz") else None
+        ),
+        "min_mhz": (
+            float(lscpu["CPU min MHz"]) if lscpu.get("CPU min MHz") else None
+        ),
+        "scaling_governor_at_measure": (
+            policies[0]["governor"] if policies else None
+        ),
+        "scaling_cur_freq_hz": policies[0]["cur_hz"] if policies else None,
+        "scaling_min_freq_hz": policies[0]["min_hz"] if policies else None,
+        "scaling_max_freq_hz": policies[0]["max_hz"] if policies else None,
+        "cpufreq_policies": policies,
+    },
+    "memory": {
+        "mem_total_kib": mem_total_kib or None,
+        "mem_total_gib": round(mem_total_kib / 1024 / 1024, 1) if mem_total_kib else None,
+        "swap_total_kib": swap_total_kib,
+    },
+    "dsp": {
+        "hexagon_arch": "v73",
+        "domains_used": ["cdsp"],
+        "remoteproc": remoteproc,
+        "fastrpc_nodes": [n for n in fastrpc if n == "/dev/fastrpc-cdsp"],
+        "cdsprpcd": "running" if cdsp_ps else None,
+    },
+    "runtime": {
+        "binary": bin_path if Path(bin_path).exists() else None,
+        "skel": skel_path if Path(skel_path).exists() else None,
+    },
+    "model_pack": pack,
+    "power_prep": (
+        "set_max_performance.sh (CPU performance, min_freq=max_freq, "
+        "devfreq, remoteproc on)"
+    ),
+}
+print(json.dumps(info, ensure_ascii=False))
+'''
+    ip = host_ip_hint
+    if not ip and "@" in host:
+        ip = host.split("@", 1)[1]
+    cmd = (
+        f"COLLECT_DEVICE_ROOT={shlex.quote(device_root)} "
+        f"COLLECT_MODEL_PATH={shlex.quote(model_path)} "
+        f"COLLECT_HOST_IP={shlex.quote(ip)} "
+        f"python3 - <<'PY'\n{remote_py}\nPY"
+    )
+    text, rc = ssh_shell(host, cmd, password=password, timeout=60)
+    for line in reversed(text.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and line.endswith("}"):
+            try:
+                return json.loads(line)
+            except json.JSONDecodeError:
+                continue
+    print(f"[sysinfo] WARN: collect failed rc={rc}\n{text[-800:]}", file=sys.stderr)
+    return {}
+
+
 def infer_date_utc(rec: dict[str, Any], run_path: Path) -> str:
     if rec.get("date_utc"):
         return str(rec["date_utc"])
@@ -301,6 +527,7 @@ def device_entry(
     model_path: str,
     runtime_release: str,
     runtime_run: str,
+    profile: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     who = rec.get("who_are_you") or {}
     c64 = (rec.get("prefill") or {}).get("c64") or {}
@@ -308,9 +535,11 @@ def device_entry(
     date = rec.get("date_utc") or datetime.now(timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
     )
-    soc = sysinfo_raw.get("soc_machine") or "SM8850"
+    soc = sysinfo_raw.get("soc_machine") or (
+        "QCS9075" if profile["target"] == "linux" else "SM8850"
+    )
     model_name = Path(str(rec.get("model") or model_path or PACKAGE_NAME)).name
-    skel = os.environ.get("SKEL_BASENAME", "librefft_hexagon_skel_v81.so")
+    skel = os.environ.get("SKEL_BASENAME", profile["skel"])
     runtime_bin = (sysinfo_raw.get("runtime") or {}).get("binary") or (
         f"{device_root}/bin/refft-hexagon"
     )
@@ -384,7 +613,7 @@ def device_entry(
     mem.setdefault("mem_total_gib", None)
     mem.setdefault("swap_total_kib", 0)
     dsp = dict(sysinfo_raw.get("dsp") or {})
-    dsp.setdefault("hexagon_arch", "v81")
+    dsp.setdefault("hexagon_arch", profile["hexagon_arch"])
     dsp.setdefault("domains_used", ["cdsp"])
     dsp.setdefault("remoteproc", [])
     dsp.setdefault("fastrpc_nodes", [])
@@ -405,23 +634,64 @@ def device_entry(
         "power_prep": sysinfo_raw.get("power_prep"),
     }
 
+    if profile["target"] == "linux":
+        pkg_lib = profile.get(
+            "pkg_lib", "/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu"
+        )
+        runtime_env = {
+            "LD_LIBRARY_PATH": f"{device_root}/lib:{pkg_lib}:<host LD_LIBRARY_PATH>",
+            "DSP_LIBRARY_PATH": f"{device_root}/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp",
+            "ADSP_LIBRARY_PATH": (
+                f"/:{device_root}/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1"
+            ),
+            "REFFT_HEXAGON_MODULE_PATH": f"/{skel}",
+            "REFFT_HEXAGON_ARCH_VERSION": profile["arch_version"],
+            "REFFT_HEXAGON_TEST_DEVICE_ID": 0,
+            "REFFT_HEXAGON_PHYSICAL_HTP_COUNT": 1,
+            "REFFT_HEXAGON_DEVICE_WORLD": 1,
+            "prep": [
+                "pkill -x visa_server",
+                "set_max_performance.sh (CPU performance min=max=2.36GHz)",
+            ],
+        }
+        default_os = "Ubuntu 24.04.3 LTS (aarch64)"
+        default_board = "Advantech Technologies, Inc. AFE-A503"
+        known_summary = "Always kill visa_server before refft-hexagon product runs."
+    else:
+        runtime_env = {
+            "LD_LIBRARY_PATH": f"{device_root}/lib",
+            "DSP_LIBRARY_PATH": f"{device_root}/lib",
+            "ADSP_LIBRARY_PATH": f"/:{device_root}/lib",
+            "REFFT_HEXAGON_MODULE_PATH": f"/{skel}",
+            "REFFT_HEXAGON_ARCH_VERSION": profile["arch_version"],
+            "REFFT_HEXAGON_TEST_DEVICE_ID": 0,
+            "REFFT_HEXAGON_PHYSICAL_HTP_COUNT": 1,
+            "REFFT_HEXAGON_DEVICE_WORLD": 1,
+            "prep": ["stop this package's refft-hexagon vm"],
+        }
+        default_os = "Android (aarch64)"
+        default_board = "PLK110"
+        known_summary = (
+            "Always stop this package's refft-hexagon vm before product cli/perf."
+        )
+
     entry = {
         "status": "measured",
-        "device_model": sysinfo_raw.get("board_model") or "PLK110",
+        "device_model": sysinfo_raw.get("board_model") or default_board,
         "soc": soc,
         "board": sysinfo_raw.get("board_model"),
         "hostname": sysinfo_raw.get("hostname"),
         "host_ip": sysinfo_raw.get("host_ip_hint"),
-        "os": sysinfo_raw.get("os") or "Android (aarch64)",
+        "os": sysinfo_raw.get("os") or default_os,
         "os_pretty_name": sysinfo_raw.get("os_pretty_name"),
         "kernel": sysinfo_raw.get("kernel_release"),
         "kernel_release": sysinfo_raw.get("kernel_release"),
-        "arch": "aarch64",
-        "chipset": CHIPSET,
+        "arch": sysinfo_raw.get("arch") or "aarch64",
+        "chipset": profile["chipset"],
         "soc_family": sysinfo_raw.get("soc_family"),
         "soc_id": sysinfo_raw.get("soc_id"),
-        "hexagon_arch": "v81",
-        "target": "android",
+        "hexagon_arch": profile["hexagon_arch"],
+        "target": profile["target"],
         "runtime": f"refft-hexagon (product binary + {model_name})",
         "runtime_release": runtime_release,
         "runtime_run": runtime_run,
@@ -447,17 +717,7 @@ def device_entry(
                 "print_perf_metrics": True,
                 "device_id": 0,
             },
-            "runtime_environment": {
-                "LD_LIBRARY_PATH": f"{device_root}/lib",
-                "DSP_LIBRARY_PATH": f"{device_root}/lib",
-                "ADSP_LIBRARY_PATH": f"/:{device_root}/lib",
-                "REFFT_HEXAGON_MODULE_PATH": f"/{skel}",
-                "REFFT_HEXAGON_ARCH_VERSION": "81",
-                "REFFT_HEXAGON_TEST_DEVICE_ID": 0,
-                "REFFT_HEXAGON_PHYSICAL_HTP_COUNT": 1,
-                "REFFT_HEXAGON_DEVICE_WORLD": 1,
-                "prep": ["stop this package's refft-hexagon vm"],
-            },
+            "runtime_environment": runtime_env,
             "schedule": {
                 "note": (
                     "1×HTP product path: prefill_C{16,32,64,128} + decode. "
@@ -503,7 +763,7 @@ def device_entry(
             "known_issues": [
                 {
                     "id": "visa_server_mutex",
-                    "summary": "Always stop this package's refft-hexagon vm before product cli/perf.",
+                    "summary": known_summary,
                 },
             ],
         },
@@ -553,6 +813,7 @@ def device_entry(
 
 
 def write_perf_yaml(perf_path: Path, doc: dict[str, Any], date: str) -> None:
+    names = ", ".join(doc.get("supported_devices") or [])
     header = (
         "# LFM2.5-2.6B on refft-hexagon (product path only).\n"
         "#\n"
@@ -563,9 +824,52 @@ def write_perf_yaml(perf_path: Path, doc: dict[str, Any], date: str) -> None:
         '# TTFT and decode TPS use "Who are you?" max_new_tokens=12 ignore_eos.\n'
         "# Those are different runs — do not mix a short-prompt prefill rate "
         "into official prefill speed.\n"
-        f"#\n# Measured: {date} on SM8850\n"
+        f"#\n# Measured: {date}  devices: {names}\n"
     )
     perf_path.write_text(header + yaml_dump(doc), encoding="utf-8")
+
+
+def load_fragments(runs_dir: Path) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for slug, profile in PROFILES.items():
+        p = runs_dir / profile["frag_name"]
+        if p.is_file():
+            try:
+                out[slug] = json.loads(p.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
+def assemble_doc(fragments: dict[str, dict[str, Any]], date_utc: str) -> dict[str, Any]:
+    devices: dict[str, Any] = {}
+    perf_metrics: dict[str, Any] = {}
+    chipsets: list[str] = []
+    for slug in ("sm8850", "iq9075"):
+        frag = fragments.get(slug)
+        if not frag:
+            continue
+        name = frag["name"]
+        devices[name] = frag["entry"]
+        perf_metrics[name] = {"refft": frag["refft"]}
+        chipset = (frag.get("entry") or {}).get("chipset")
+        if chipset and chipset not in chipsets:
+            chipsets.append(chipset)
+    return {
+        "supported_devices": list(devices.keys()),
+        "supported_chipsets": chipsets,
+        "devices": devices,
+        "precisions": {
+            "w4+fp16": {
+                "components": {
+                    COMPONENT: {
+                        "performance_metrics": perf_metrics,
+                    }
+                }
+            }
+        },
+        "_date_utc": date_utc,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -573,6 +877,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run-json", required=True)
     ap.add_argument("--perf-yaml", required=True)
     ap.add_argument("--hardware-root", required=True)
+    ap.add_argument("--device", choices=sorted(PROFILES), default="sm8850")
+    ap.add_argument("--ssh-host", default=os.environ.get("SSH_HOST", "ubuntu@10.10.0.151"))
     ap.add_argument(
         "--device-root",
         default=os.environ.get(
@@ -598,25 +904,48 @@ def main(argv: list[str] | None = None) -> int:
     hardware = Path(args.hardware_root)
     runs_dir = hardware / "reports" / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
+    profile = PROFILES[args.device]
     cached = (
         Path(args.system_info_json)
         if args.system_info_json
-        else runs_dir / "system_info.json"
+        else runs_dir / profile["sysinfo_name"]
     )
+    # First-time: reuse the unsuffixed SM8850 dump if the new name is missing.
+    if args.device == "sm8850" and not cached.is_file():
+        legacy = runs_dir / "system_info.json"
+        if legacy.is_file():
+            cached = legacy
     sysinfo: dict[str, Any] = {}
     if args.system_info_json and cached.is_file():
         sysinfo = json.loads(cached.read_text(encoding="utf-8"))
     elif not args.skip_sysinfo:
-        print("[perf-yaml] collecting adb system_info…", flush=True)
-        sysinfo = collect_system_info_adb(
-            serial=os.environ.get("ANDROID_SERIAL", ""),
-            device_root=args.device_root,
-            model_path=args.device_model or str(rec.get("model") or ""),
-        )
-        if sysinfo:
-            (runs_dir / "system_info.json").write_text(
-                json.dumps(sysinfo, indent=2) + "\n", encoding="utf-8"
+        if profile["collect"] == "ssh":
+            password = (
+                os.environ.get("SSH_PASSWORD")
+                or os.environ.get("REFFT_SSH_PASSWORD")
+                or ""
             )
+            print("[perf-yaml] collecting ssh system_info…", flush=True)
+            sysinfo = collect_system_info_ssh(
+                args.ssh_host,
+                password,
+                device_root=args.device_root,
+                model_path=args.device_model or str(rec.get("model") or ""),
+            )
+        else:
+            print("[perf-yaml] collecting adb system_info…", flush=True)
+            sysinfo = collect_system_info_adb(
+                serial=os.environ.get("ANDROID_SERIAL", ""),
+                device_root=args.device_root,
+                model_path=args.device_model or str(rec.get("model") or ""),
+            )
+        if sysinfo:
+            dest = runs_dir / profile["sysinfo_name"]
+            dest.write_text(json.dumps(sysinfo, indent=2) + "\n", encoding="utf-8")
+            if args.device == "sm8850":
+                (runs_dir / "system_info.json").write_text(
+                    json.dumps(sysinfo, indent=2) + "\n", encoding="utf-8"
+                )
     elif cached.is_file():
         sysinfo = json.loads(cached.read_text(encoding="utf-8"))
 
@@ -628,23 +957,24 @@ def main(argv: list[str] | None = None) -> int:
         model_path=args.device_model or str(rec.get("model") or ""),
         runtime_release=str(rec.get("runtime_release") or DEFAULT_RUNTIME_RELEASE),
         runtime_run=str(rec.get("runtime_run") or DEFAULT_RUNTIME_RUN),
+        profile=profile,
     )
-    doc = {
-        "supported_devices": [DEVICE_NAME],
-        "supported_chipsets": [CHIPSET],
-        "devices": {DEVICE_NAME: entry},
-        "precisions": {
-            "w4+fp16": {
-                "components": {
-                    COMPONENT: {
-                        "performance_metrics": {DEVICE_NAME: {"refft": refft}}
-                    }
-                }
-            }
-        },
+    frag = {
+        "name": profile["key"],
+        "entry": entry,
+        "refft": refft,
+        "date_utc": rec["date_utc"],
     }
-    write_perf_yaml(Path(args.perf_yaml), doc, rec["date_utc"])
-    print(f"updated {args.perf_yaml}  key={DEVICE_NAME}", flush=True)
+    (runs_dir / profile["frag_name"]).write_text(
+        json.dumps(frag, indent=2) + "\n", encoding="utf-8"
+    )
+
+    fragments = load_fragments(runs_dir)
+    fragments[args.device] = frag
+    doc = assemble_doc(fragments, rec["date_utc"])
+    date = doc.pop("_date_utc", rec["date_utc"])
+    write_perf_yaml(Path(args.perf_yaml), doc, date)
+    print(f"updated {args.perf_yaml}  key={profile['key']}", flush=True)
     return 0
 
 
