@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "refft-smolvlm2-hexagon-build"
+version = "0.1.0"
+description = "SmolVLM2 quantize + model-build + serving-bundle pipeline for refft-hexagon"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+# Operator layer comes from the refft wheel (refft.hexagon.ir / refft.hexagon.ops);
+# torch only for quantization / the torch reference path.
+dependencies = ["refft", "numpy>=1.21", "torch>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["smolvlm2*"]
