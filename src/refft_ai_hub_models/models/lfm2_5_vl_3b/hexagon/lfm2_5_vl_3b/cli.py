@@ -146,6 +146,11 @@ def main(argv: list[str] | None = None) -> int:
         "past the FastRPC window (err=1 on the last weight page).",
     )
     ap.add_argument("--prompt", default="Who are you?")
+    ap.add_argument(
+        "--image",
+        default="",
+        help="Image path. Host SigLIP2+projector; injects <image> slots.",
+    )
     ap.add_argument("--ids", default="", help="Comma-separated token ids override.")
     ap.add_argument(
         "--linear",
@@ -211,8 +216,29 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[cli] model.safetensors missing under {quant_dir}", flush=True)
         return 2
 
+    vision_tokens = None
     if args.ids:
         ids = [int(x) for x in args.ids.split(",") if x.strip()]
+    elif args.image:
+        from lfm2_5_vl_3b.modeling import SafeTensorsRepo
+        from lfm2_5_vl_3b.vision_encoder import encode_tile, image_prompt_ids
+
+        vis_root = fp_repo
+        if not (Path(vis_root) / "model.safetensors").is_file():
+            vis_root = "/workspace/research/projects/refinefuture-ai/models/LiquidAI/LFM2.5-VL-3B"
+        print(f"[cli] host vision encode {args.image} from {vis_root}", flush=True)
+        t_vis = time.time()
+        vpkg = SafeTensorsRepo(vis_root)
+        vision_tokens = encode_tile(vpkg, args.image)
+        vpkg.close()
+        print(
+            f"[cli] vision tokens {vision_tokens.shape} in {time.time() - t_vis:.1f}s",
+            flush=True,
+        )
+        tok_json = str(Path(fp_repo) / "tokenizer.json")
+        if not Path(tok_json).is_file():
+            tok_json = str(Path(vis_root) / "tokenizer.json")
+        ids = image_prompt_ids(tok_json, args.prompt, vision_tokens.shape[0])
     else:
         try:
             ids = encode_prompt(fp_repo, args.prompt)
@@ -266,7 +292,10 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         out = m.generate(
-            ids, max_new_tokens=args.new_tokens, prefill_only=args.prefill_only
+            ids,
+            max_new_tokens=args.new_tokens,
+            vision_tokens=vision_tokens,
+            prefill_only=args.prefill_only,
         )
         gen = list(out["tokens"])
         print(f"[cli] generated_ids={gen}", flush=True)
@@ -476,6 +505,9 @@ def main(argv: list[str] | None = None) -> int:
                 }
 
         first = gen[0] if gen else -1
+        if args.image:
+            print(f"[cli] image generate first_token={first} (no text golden)")
+            return 0
         # Measured on SM8850 debug VM+Python for chat-wrapped "Who are you?".
         # VL-3B is not a think-model; first token 49 is "I" of
         # "I'm LFM2.5-VL-3B, a vision-language…".

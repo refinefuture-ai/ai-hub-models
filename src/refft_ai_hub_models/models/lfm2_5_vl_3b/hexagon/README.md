@@ -45,6 +45,8 @@ cd src/refft_ai_hub_models/models/lfm2_5_vl_3b/hexagon
 scripts/install_sm8850.sh
 scripts/debug_sm8850.sh vm start
 scripts/debug_sm8850.sh cli --prompt "Who are you?"
+scripts/debug_sm8850.sh cli --image samples/stripes_rgb.ppm \
+  --prompt "What colors are in this image?"
 scripts/export_sm8850.sh --push
 scripts/cli_sm8850.sh --prompt "Who are you?"
 scripts/perf_sm8850.sh
@@ -99,7 +101,15 @@ Do not report a 13-token padded-to-C=16 chat prompt's `prompt_processing_rate` a
 | decode TPS | 33.44 | same, max_new=12 ignore_eos |
 | TPOT | 29.9 ms | same |
 
-Text-first pack only (no SigLIP2). Vision is not exported yet.
+Text-first pack plus **host** SigLIP2+projector inject (`--image`). DSP
+ViT is blocked on [refft#27](https://github.com/refinefuture-ai/refft/issues/27)
+(SigLIP2 `hd=72`, flash/fused SDPA need `hd % 64 == 0`).
+
+```bash
+scripts/debug_sm8850.sh vm start
+scripts/debug_sm8850.sh cli --image samples/stripes_rgb.ppm \
+  --prompt "What colors are in this image?"
+```
 
 ## IQ-9075
 

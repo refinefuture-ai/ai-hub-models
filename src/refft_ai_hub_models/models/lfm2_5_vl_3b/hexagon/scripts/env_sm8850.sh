@@ -36,6 +36,8 @@ ARCH_VERSION="${ARCH_VERSION:-81}"
 
 # -------------------------------------------------------------------- model --
 QUANT_DIR="${QUANT_DIR:-/workspace/research/tmp/LFM2.5-VL-3B.refft_aimet_pcq_w4w8_dynamic}"
+# Original VL checkpoint (vision tower + projector). QUANT_DIR is LM-only.
+FP_REPO="${FP_REPO:-/workspace/research/projects/refinefuture-ai/models/LiquidAI/LFM2.5-VL-3B}"
 LAYERS="${LAYERS:-30}"
 MAX_NEW_TOKENS="${MAX_NEW_TOKENS:-16}"
 PROMPT="${PROMPT:-Who are you?}"

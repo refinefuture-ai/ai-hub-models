@@ -63,6 +63,8 @@ debug_cli() {
     case "$1" in
       -p|--prompt)         prompt="$2"; shift 2 ;;
       -n|--max-new-tokens) new="$2"; shift 2 ;;
+      --image)             extra+=("--image" "$2"); shift 2 ;;
+      --fp-repo|--fp_repo) extra+=("--fp_repo" "$2"); shift 2 ;;
       *) extra+=("$1"); shift ;;
     esac
   done
@@ -74,7 +76,7 @@ debug_cli() {
   info "repo=${QUANT_DIR}  layers=${LAYERS}  (safetensors, not RFTB)"
   exec "${PYTHON_BIN}" -m lfm2_5_vl_3b.cli \
     --host "${VM_HOST}" --port "${VM_PORT}" \
-    --repo "${QUANT_DIR}" --layers "${LAYERS}" \
+    --repo "${QUANT_DIR}" --fp_repo "${FP_REPO}" --layers "${LAYERS}" \
     --new_tokens "${new}" --prompt "${prompt}" \
     "${extra[@]}"
 }

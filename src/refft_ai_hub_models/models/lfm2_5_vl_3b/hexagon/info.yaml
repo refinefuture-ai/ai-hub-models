@@ -71,4 +71,4 @@ model_package:
 
 llm_details:
   refft_compatible: true
-  vision_compatible: false  # text-first pack; SigLIP2 not exported yet
+  vision_compatible: true  # host SigLIP2 inject; DSP ViT blocked on refft#27 (hd=72)

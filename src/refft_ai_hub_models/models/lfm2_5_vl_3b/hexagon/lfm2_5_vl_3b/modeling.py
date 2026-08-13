@@ -3891,10 +3891,9 @@ def embed_ids(
 ) -> np.ndarray:
     """ids → f16 residual [T, H_pad] from tied I8 embed.
 
-    ``vision_tokens`` / ``image_token_id`` accepted for API parity with SmolVLM
-    but Qwen3 text path ignores them.
+    ``<image>`` slots (``image_token_id``, default 124907) are replaced in
+    order from ``vision_tokens`` ``[Tv, H]``.
     """
-    del vision_tokens, image_token_id  # text-only
     raw = pkg._raw_array("model.embed_tokens.weight")  # [V, H]
     sc_raw = pkg._raw_array("model.embed_tokens.weight.scale")
     scale = np.asarray(sc_raw, dtype=np.float32).reshape(-1)
@@ -3906,12 +3905,25 @@ def embed_ids(
         raise TypeError(f"embed dtype {raw.dtype}")
     Hp = cfg.hidden_pad
     Hn = cfg.hidden
+    img_id = int(image_token_id) if image_token_id is not None else 124907
+    vi = 0
     out = np.zeros((len(ids), Hp), dtype=np.float32)
     for ti, tid in enumerate(ids):
         tid = int(tid)
+        if vision_tokens is not None and tid == img_id:
+            if vi >= vision_tokens.shape[0]:
+                raise ValueError("more <image> tokens than vision features")
+            row = np.asarray(vision_tokens[vi], dtype=np.float32).reshape(-1)
+            out[ti, : min(Hn, row.size)] = row[:Hn]
+            vi += 1
+            continue
         if tid < 0 or tid >= cfg.vocab:
             raise ValueError(f"token {tid} OOB")
         out[ti, :Hn] = codes[tid, :Hn] * float(scale[tid])
+    if vision_tokens is not None and vi != vision_tokens.shape[0]:
+        raise ValueError(
+            f"vision features {vision_tokens.shape[0]} but filled {vi} <image> slots"
+        )
     return f32_to_f16_bits(out)
 
 
@@ -4632,6 +4644,7 @@ class Qwen3VisaModel:
         input_ids: Sequence[int],
         max_new_tokens: int | None = None,
         image_path: str | None = None,
+        vision_tokens: np.ndarray | None = None,
         prefill_only: bool = False,
     ) -> dict[str, Any]:
         """Prefill + decode. Returns ``sess.generate`` metrics plus tokens.
@@ -4641,13 +4654,17 @@ class Qwen3VisaModel:
         generate-time only — load / register / embed upload / IO staging
         are not included.
 
-        Single-chunk path uses ``sess.generate`` (server AP steady_clock).
-        Prefill and decode share the same WH-I4 pin-all weight pages.
+        ``vision_tokens`` ``[Tv, H]`` replace ``<image>`` slots in ``input_ids``.
+        ``image_path`` is accepted only so callers can pass a path; encoding
+        happens on the host (see ``vision_encoder.encode_tile``).
         """
         max_new = max_new_tokens or self.max_new
         ids = list(input_ids)
-        if image_path:
-            raise ValueError("Qwen3 text path does not support image_path")
+        if image_path and vision_tokens is None:
+            raise ValueError(
+                "pass vision_tokens from vision_encoder.encode_tile; "
+                "DSP ViT is not in this pack (SigLIP2 hd=72)"
+            )
 
         C = len(ids)
         if C > self._max_prompt:
@@ -4670,7 +4687,7 @@ class Qwen3VisaModel:
         )
 
         t0 = time.time()
-        resid = embed_ids(self.pkg, self.cfg, ids)
+        resid = embed_ids(self.pkg, self.cfg, ids, vision_tokens=vision_tokens)
         norms_blob = pack_norm_gammas_f16(self.pkg, self.layout)
         self.sess.page_zero(self.cache_id)
         ring_n = int(self.layout.n_conv) * int(self.layout.conv_ring_bytes)
