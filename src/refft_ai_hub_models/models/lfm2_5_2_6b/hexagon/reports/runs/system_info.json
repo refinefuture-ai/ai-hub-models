@@ -1,36 +1,67 @@
 {
   "board_model": "PLK110",
   "soc_machine": "SM8850",
-  "soc_family": "Qualcomm",
+  "soc_family": "QTI",
   "soc_id": "SM8850",
-  "os_pretty_name": "Android",
-  "os": "Android (aarch64)",
+  "os_pretty_name": "Android 16",
+  "os": "Android 16 (aarch64)",
   "arch": "aarch64",
-  "kernel_release": null,
-  "kernel": null,
+  "kernel_release": "6.12.23-android16-5-g188c695beb6d-ab14367805-4k",
+  "kernel": "Linux version 6.12.23-android16-5-g188c695beb6d-ab14367805-4k (kleaf@build-host) (Android (14043575, +pgo, +bolt, +lto, +mlgo, based on r536225) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project b3a530ec6537146650e42be89f1089e9a3588460), LLD 19.0.1) #1 SMP PREEMPT Fri Oct 31 14:58:19 UTC 2025",
   "cpu": {
     "model_name": "SM8850",
     "vendor": "Qualcomm",
-    "scaling_governor_at_measure": null,
-    "scaling_cur_freq_hz": null,
-    "scaling_min_freq_hz": null,
-    "scaling_max_freq_hz": null,
-    "cpufreq_policies": []
+    "cores": null,
+    "threads_per_core": null,
+    "clusters": null,
+    "max_mhz": null,
+    "min_mhz": null,
+    "scaling_governor_at_measure": "walt",
+    "scaling_cur_freq_hz": 384000,
+    "scaling_min_freq_hz": 384000,
+    "scaling_max_freq_hz": 1996800,
+    "cpufreq_policies": [
+      {
+        "name": "policy0",
+        "governor": "walt",
+        "cur_hz": 384000,
+        "min_hz": 384000,
+        "max_hz": 1996800
+      },
+      {
+        "name": "policy6",
+        "governor": "walt",
+        "cur_hz": 883200,
+        "min_hz": 883200,
+        "max_hz": 2438400
+      }
+    ]
   },
+  "hostname": "OP60FFL1",
+  "host_ip_hint": null,
   "memory": {
-    "mem_total_kib": null,
-    "mem_total_gib": null
+    "mem_total_kib": 15475004,
+    "mem_total_gib": 14.8,
+    "swap_total_kib": 9961468
   },
   "dsp": {
     "hexagon_arch": "v81",
     "domains_used": [
       "cdsp"
-    ]
+    ],
+    "remoteproc": [],
+    "fastrpc_nodes": [],
+    "cdsprpcd": null
   },
   "runtime": {
     "binary": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/bin/refft-hexagon",
     "skel": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/lib/librefft_hexagon_skel_v81.so"
   },
-  "model_pack": {},
+  "model_pack": {
+    "model": "lfm2_5_2_6b",
+    "package": "LFM2.5-2.6B-w4.refft",
+    "bytes": 2060530731,
+    "kind": "rftb"
+  },
   "power_prep": "adb product cli; Android performance-mode writes often denied"
 }

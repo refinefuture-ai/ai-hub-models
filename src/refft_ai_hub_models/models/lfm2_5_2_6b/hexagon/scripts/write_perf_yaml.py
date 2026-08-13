@@ -47,8 +47,13 @@ def yaml_dump(value: Any, indent: int = 0) -> str:
             return pad + "{}\n"
         out = []
         for key, val in value.items():
-            if isinstance(val, (dict, list)) and val:
+            if isinstance(val, dict) and val:
                 out.append(f"{pad}{key}:\n{yaml_dump(val, indent + 1)}")
+            elif isinstance(val, list):
+                if not val:
+                    out.append(f"{pad}{key}: []\n")
+                else:
+                    out.append(f"{pad}{key}:\n{yaml_dump(val, indent + 1)}")
             else:
                 out.append(f"{pad}{key}: {scalar(val)}\n")
         return "".join(out)
@@ -103,11 +108,13 @@ def collect_system_info_adb(
         return adb_shell(f"cat {path} 2>/dev/null || true", serial)
 
     mem_total_kib = 0
+    swap_total_kib = 0
     for line in rf("/proc/meminfo").splitlines():
         parts = line.split()
         if line.startswith("MemTotal:") and len(parts) >= 2:
             mem_total_kib = int(parts[1])
-            break
+        elif line.startswith("SwapTotal:") and len(parts) >= 2:
+            swap_total_kib = int(parts[1])
 
     policies = []
     pol_list = adb_shell(
@@ -167,6 +174,11 @@ def collect_system_info_adb(
         "cpu": {
             "model_name": gp("ro.soc.model") or soc,
             "vendor": "Qualcomm",
+            "cores": None,
+            "threads_per_core": None,
+            "clusters": None,
+            "max_mhz": None,
+            "min_mhz": None,
             "scaling_governor_at_measure": (
                 policies[0]["governor"] if policies else None
             ),
@@ -175,15 +187,21 @@ def collect_system_info_adb(
             "scaling_max_freq_hz": policies[0]["max_hz"] if policies else None,
             "cpufreq_policies": policies,
         },
+        "hostname": gp("net.hostname") or gp("ro.product.device") or None,
+        "host_ip_hint": None,
         "memory": {
             "mem_total_kib": mem_total_kib or None,
             "mem_total_gib": (
                 round(mem_total_kib / 1024 / 1024, 1) if mem_total_kib else None
             ),
+            "swap_total_kib": swap_total_kib,
         },
         "dsp": {
             "hexagon_arch": "v81",
             "domains_used": ["cdsp"],
+            "remoteproc": [],
+            "fastrpc_nodes": [],
+            "cdsprpcd": None,
         },
         "runtime": {
             "binary": bin_path,
@@ -345,14 +363,41 @@ def device_entry(
     )
     pack = sysinfo_raw.get("model_pack") or {}
 
+    cpu = dict(sysinfo_raw.get("cpu") or {})
+    for key in (
+        "model_name",
+        "vendor",
+        "cores",
+        "threads_per_core",
+        "clusters",
+        "max_mhz",
+        "min_mhz",
+        "scaling_governor_at_measure",
+        "scaling_cur_freq_hz",
+        "scaling_min_freq_hz",
+        "scaling_max_freq_hz",
+        "cpufreq_policies",
+    ):
+        cpu.setdefault(key, [] if key == "cpufreq_policies" else None)
+    mem = dict(sysinfo_raw.get("memory") or {})
+    mem.setdefault("mem_total_kib", None)
+    mem.setdefault("mem_total_gib", None)
+    mem.setdefault("swap_total_kib", 0)
+    dsp = dict(sysinfo_raw.get("dsp") or {})
+    dsp.setdefault("hexagon_arch", "v81")
+    dsp.setdefault("domains_used", ["cdsp"])
+    dsp.setdefault("remoteproc", [])
+    dsp.setdefault("fastrpc_nodes", [])
+    dsp.setdefault("cdsprpcd", None)
+
     sysinfo = {
         "board_model": sysinfo_raw.get("board_model"),
         "soc_machine": sysinfo_raw.get("soc_machine"),
         "soc_family": sysinfo_raw.get("soc_family"),
         "soc_id": sysinfo_raw.get("soc_id"),
-        "cpu": sysinfo_raw.get("cpu") or {},
-        "memory": sysinfo_raw.get("memory") or {},
-        "dsp": sysinfo_raw.get("dsp") or {"hexagon_arch": "v81", "domains_used": ["cdsp"]},
+        "cpu": cpu,
+        "memory": mem,
+        "dsp": dsp,
         "kernel": {
             "release": sysinfo_raw.get("kernel_release"),
             "uname": sysinfo_raw.get("kernel"),
@@ -365,6 +410,8 @@ def device_entry(
         "device_model": sysinfo_raw.get("board_model") or "PLK110",
         "soc": soc,
         "board": sysinfo_raw.get("board_model"),
+        "hostname": sysinfo_raw.get("hostname"),
+        "host_ip": sysinfo_raw.get("host_ip_hint"),
         "os": sysinfo_raw.get("os") or "Android (aarch64)",
         "os_pretty_name": sysinfo_raw.get("os_pretty_name"),
         "kernel": sysinfo_raw.get("kernel_release"),
@@ -402,25 +449,26 @@ def device_entry(
             },
             "runtime_environment": {
                 "LD_LIBRARY_PATH": f"{device_root}/lib",
-                "ADSP_LIBRARY_PATH": f"/:{device_root}/lib",
                 "DSP_LIBRARY_PATH": f"{device_root}/lib",
+                "ADSP_LIBRARY_PATH": f"/:{device_root}/lib",
                 "REFFT_HEXAGON_MODULE_PATH": f"/{skel}",
                 "REFFT_HEXAGON_ARCH_VERSION": "81",
                 "REFFT_HEXAGON_TEST_DEVICE_ID": 0,
+                "REFFT_HEXAGON_PHYSICAL_HTP_COUNT": 1,
+                "REFFT_HEXAGON_DEVICE_WORLD": 1,
                 "prep": ["stop this package's refft-hexagon vm"],
             },
             "schedule": {
                 "note": (
-                    "1×HTP pin-all (qwen3-4b contract): prefill_C{16,32,64,128} "
-                    "+ decode. Official prefill at just-filled C=64/128; "
-                    'TTFT+decode TPS from "Who are you?" max_new=12 ignore_eos. '
-                    "Do not use a short chat prompt's prompt_processing_rate as "
-                    "prefill speed."
+                    "1×HTP product path: prefill_C{16,32,64,128} + decode. "
+                    "Official prefill at just-filled C=64/128; TTFT+TPS from "
+                    '"Who are you?" max_new=12 ignore_eos.'
                 ),
                 "prefill": "pin-all single-image prefill_C*; just-filled token_ids at C=64 and C=128",
                 "decode": 'pin-all single-image decode; "Who are you?" chat-templated token_ids, ignore_eos',
                 "weight_schedule": "pin_all",
                 "program_impl": "single_image",
+                "power_mode": "max performance",
             },
             "bundle": {
                 "device_world_profile": 1,
@@ -430,6 +478,7 @@ def device_entry(
                 "prefill_programs": 4,
                 "prefill_chunk_tokens_in_bundle": [16, 32, 64, 128],
                 "multi_htp_pack": False,
+                "multi_htp_note": "This device entry is world_size=1 only (no 2×HTP pack).",
             },
             "harness": {
                 "iterations_recorded": 1,
@@ -442,19 +491,24 @@ def device_entry(
                 ],
             },
             "metrics_source": {
-                "note": "Product [metrics.*] lines only. Prefill tok/s and TTFT/TPS are different runs.",
-                "tokens_per_second": "metrics.genie.query.kpis token_generation_rate (Who are you? only)",
-                "time_to_first_token_milliseconds": "metrics.genie.query.kpis time_to_first_token_ms (Who are you? only)",
-                "prefill_tokens_per_second": "metrics.genie.query.kpis prompt_processing_rate (just-filled C=64/128 only)",
+                "note": "Product [metrics.*] lines only (Genie / vLLM-aligned). Init is not TTFT.",
+                "tokens_per_second": "metrics.vllm.throughput decode_tps_from_tpot / metrics.genie.query.kpis token_generation_rate",
+                "time_to_first_token_milliseconds": "metrics.genie.query.kpis time_to_first_token_ms",
+                "prefill_tokens_per_second": "metrics.genie.query.kpis prompt_processing_rate",
                 "prompt_tokens": "metrics.genie.query.kpis num_prompt_tokens",
                 "generated_tokens": "metrics.genie.query.kpis num_generated_tokens",
                 "end_to_end_milliseconds": "metrics.genie.query GenieDialog_query duration_ms",
                 "model_load_milliseconds": "metrics.genie.create GenieDialog_create init_time_ms",
             },
+            "known_issues": [
+                {
+                    "id": "visa_server_mutex",
+                    "summary": "Always stop this package's refft-hexagon vm before product cli/perf.",
+                },
+            ],
         },
     }
-    if pack.get("bytes"):
-        entry["configuration"]["bundle"]["package_bytes"] = pack["bytes"]
+    entry["configuration"]["bundle"]["package_bytes"] = pack.get("bytes")
 
     refft = {
         "llm_metrics": [
@@ -468,7 +522,7 @@ def device_entry(
             }
         ],
         "best": {
-            "note": "Best single measurement per axis. Prefill and decode are different runs.",
+            "note": "Best single measurement per axis for this device (1×HTP only).",
             "text_prefill": {
                 "prompt_id": best_pf["id"],
                 "kind": "text",
