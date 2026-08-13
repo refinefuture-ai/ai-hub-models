@@ -27,20 +27,25 @@ Issue: https://github.com/refinefuture-ai/refft/issues/17
 - Cause: strip-major dual-buffer MMA does not hide weight DMA; DeepK dual-ACC
   does. Documented in KERNEL_AUDIT §2 (DMA overlap / XOP).
 
-### F2. SiLU×mul 103.55 ms at M=64; scratch overflow at M=128 — prefill+decode
+### F2. SiLU×mul 103.55 ms at M=64 vs residual 1.11 ms — prefill+decode
 Issue: https://github.com/refinefuture-ai/refft/issues/18
 - Phase: both. Product prefill uses `SiluMulBuilder(variant=f16)`.
-- Measured (`scripts/prefill.sh`):
+- Measured (`scripts/prefill.sh`, same 8 MiB `ProgramBuilder` harness):
   - M=1: 2.40 ms
   - M=12: 20.00 ms
-  - M=64: 103.55 ms
-  - M=128: `scratch overflow allocating 'silu_all16': 7471104+2490368 > 8388608`
+  - M=64: **103.55 ms** (residual same run: **1.11 ms**, ~93×)
 - `bench_silu_mul`: SiluMul_m1_w9728 2143.4 us; SiluMulQuant 2404.4 us.
-- Basis: residual at M=64 is 1.11 ms (same builder harness). SiLU is ~93×.
-  Official C=64 prefill is 191 ms total; 103 ms × 36 cannot be wall, but the
-  M=128 8 MiB scratch overflow is a hard kernel/frame limit.
-- Cause: 5-op VMAP/VZIP chain (KERNEL_AUDIT §3); f16 staging `silu_all16`
-  is O(M·I) and does not fit the 8 MiB program scratch at M=128, I=9728.
+- Basis: official 1× C=64 is 191.3 ms for the whole 36-layer model. Isolated
+  SiLU at 103 ms is a relative miss vs residual in the same harness, not a
+  claim that product C=64 pays 103 ms × 36.
+- Not a kernel/frame limit: the M=128 `silu_all16` overflow
+  (`7471104+2490368 > 8388608`) is this isolated `case_silu` packing three
+  full f16 planes (out/gate/up = 3 × 128 × 9728 × 2 = 7 471 104 B) into the
+  8 MiB bench scratch, then the op staging another 2 490 368 B. Official
+  C=128 prefill is 400.33 tok/s, so product generate does not hit that
+  overflow.
+- Cause: 5-op VMAP/VZIP chain (KERNEL_AUDIT §3) vs C++ single
+  `SiluMulFp16` worker.
 
 ### F3. RMSNorm-heads 12.69 ms at M=64 (32 serial 128-wide norms) — prefill
 Issue: https://github.com/refinefuture-ai/refft/issues/19
@@ -63,24 +68,30 @@ Issue: https://github.com/refinefuture-ai/refft/issues/20
 - Cause: RoPE is a many-op VMAP/table path, not a single HVX worker
   (KERNEL_AUDIT: glue tax).
 
-### F5. Prefill SDPA flash_hmx 46.77 / 103.00 ms; decode fused_u8i8 rejects KV
+### F5. Prefill SDPA flash_hmx 46.77 / 103.00 ms; decode fused_u8i8 1.14–10.6 ms
 Issue: https://github.com/refinefuture-ai/refft/issues/21
-- Phase: prefill flash_hmx (product `SDPA_PATH_FLASH_HMX`); decode product
-  is `SDPA_PATH_FUSED_U8I8`.
-- Measured (`scripts/prefill.sh` sdpa_flash_fp16):
+- Phase: prefill `SDPA_PATH_FLASH_HMX`; decode product `SDPA_PATH_FUSED_U8I8`.
+- Prefill measured (`scripts/prefill.sh` sdpa_flash_fp16):
   - M=1: 4.64 ms
   - M=12: 13.09 ms
   - M=64: **46.77 ms**
   - M=128: **103.00 ms**
-- Decode bench (`bench_sdpa` / `bench_all_ops`):
-  - `k.nbytes=131072 < layer_bytes=270336 (cap=128)`
-  - then `path=fused_u8i8 requires int8 KV scales … kv_int8=False`
+- Decode measured after packing `K_u8|K_sc|V_u8|V_sc` (270336 B) + scale refs
+  (`bench_sdpa.py` / same emit as `bench_all_ops`, IQ-9075 1×, 2026-08-13T09:30Z):
+  - pos=1: **1141.1 us**
+  - pos=16: **2237.5 us**
+  - pos=64: **5989.3 us**
+  - pos=127: **10625.5 us**
+  Same clocks from the `bench_all_ops` emit: 1.16 / 2.27 / 5.94 / 10.65 ms.
+  Earlier `k.nbytes=131072` / `kv_int8=False` rejects were the **pre-fix
+  harness** (undersized K plane, no scale refs). Current benches construct
+  the pack and run.
 - Basis: official C=64 is 191 ms / 36L ≈ 5.3 ms/layer. Isolated flash 46.77 ms
-  is 9× that layer budget. fused_u8i8 cannot even be constructed from the
-  obvious CACHE planes the bench used (KERNEL_AUDIT §3: not the C++ streaming
-  q-head kernel).
-- Cause: flash_hmx isolated cost grows ~linear in M; fused_u8i8 requires a
-  packed K|sc|V|sc layer span (270336 B) plus scale refs to set kv_int8.
+  is 9× that layer budget. Decode fused_u8i8 at Who-are-you length (pos≈16)
+  is 2.24 ms isolated vs 49 ms official TPOT; at cap-1 (pos=127) 10.6 ms
+  would be SDPA-bound if billed as wall (10.6 × 36 ≈ 382 ms).
+- Cause: flash_hmx isolated cost grows ~linear in M (not the C++ streaming
+  q-head kernel). fused_u8i8 decode grows with `pos` (~9× from pos=1 to 127).
 
 ### F6. Decode HVX column-proj TP 13–31 ms/proj vs DeepK 9–20 ms — decode
 Issue: https://github.com/refinefuture-ai/refft/issues/22
