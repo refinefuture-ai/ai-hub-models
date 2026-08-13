@@ -1,5 +1,6 @@
 # Model introduction (hardware-agnostic).
-# Hardware packaging lives under <hardware>/info.yaml; numbers under <hardware>/perf.yaml.
+# Hardware packaging lives under <hardware>/info.yaml; numbers under
+# <hardware>/reports/runs/ (official clocks from sess.generate).
 name: Qwen3-4B-Instruct-2507
 id: qwen3_4b
 status: measured
@@ -7,9 +8,8 @@ headline: Qwen3-4B-Instruct-2507 dense decoder language model for on-device text
 domain: Generative AI
 description: >
   Qwen3-4B-Instruct-2507 is Alibaba's 36-layer dense decoder (GQA attention,
-  SwiGLU FFN). This AI Hub entry ships a refft-hexagon serving pack
-  (`Qwen3-4B-Instruct-2507-w4.refft`) with native single-file RFTB programs for
-  the generic Visa LM path (`refft-hexagon cli | serve`).
+  SwiGLU FFN). The hexagon package is a host VISA client (`qwen3_4b`) talking
+  to `refft-hexagon vm` on the board. Modeling is built from refft.hexagon.ops.
 use_case: Text-to-Text
 tags:
 - llm
@@ -35,7 +35,7 @@ architecture:
   Attention: 'GQA 32 query heads / 8 KV heads, head_dim=128'
   FFN: 'SwiGLU, intermediate 9728'
   Vocabulary: '151936'
-  Context length: 'kv_capacity configurable in the serving pack'
+  Context length: 'KV capacity set by the VISA layout (default max_prompt=128)'
   Quantization (published pack): 'AIMET-style W4/W8 PCQ (W4DA16 product path)'
 
 license_type: apache-2.0

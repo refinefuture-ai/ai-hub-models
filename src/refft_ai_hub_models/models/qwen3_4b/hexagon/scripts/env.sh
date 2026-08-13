@@ -1,27 +1,28 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  refft-ai-hub-models / qwen3_4b -- shared environment
+#  qwen3_4b / hexagon — shared environment
 #
-#  Python VISA path: local `python -m qwen3_4b.cli` talks to
-#  `refft-hexagon vm` on the IQ-9075 board (ubuntu@10.10.0.151:5599).
-#  Sourced by install.sh, run_cli.sh and run_perf.sh.
+#  Product path (cli / serve / perf):
+#    on-device `refft-hexagon {cli|serve} --model <single-file .refft>`
+#  Debug path (debug.sh only):
+#    host `python -m qwen3_4b.cli` against `refft-hexagon vm`
+#
+#  Never export REFFT_* model knobs from these scripts.
 # =============================================================================
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HARDWARE_ROOT="$(cd "${SCRIPTS_DIR}/.." && pwd)"
 MODEL_ROOT="$(cd "${SCRIPTS_DIR}/../.." && pwd)"
-BUILD_DIR="${HARDWARE_ROOT}/build"
+PKG_DIR="${HARDWARE_ROOT}/qwen3_4b"
 
 # ------------------------------------------------------------------ python --
-# Independent uv env lives next to this hardware package, never the repo root.
 UV_BIN="${UV_BIN:-$(command -v uv || true)}"
 UV_PYTHON="${UV_PYTHON:-3.10}"
 VENV_DIR="${VENV_DIR:-${HARDWARE_ROOT}/.venv}"
 PYTHON_BIN="${PYTHON_BIN:-${VENV_DIR}/bin/python}"
 
 # ---------------------------------------------------------- refft artifacts --
-# Pinned to the Actions run that produced the wheel + ubuntu-aarch64 package.
 REFFT_REPO="${REFFT_REPO:-refinefuture-ai/refft}"
 REFFT_GH_RUN="${REFFT_GH_RUN:-31664968368}"
 REFFT_VERSION="${REFFT_VERSION:-0.6.5.dev672+gbc3f6c0ac}"
@@ -33,6 +34,9 @@ QUANT_DIR="${QUANT_DIR:-/workspace/research/tmp/qwen3_4b_instruct_2507_w4a16_pcq
 LAYERS="${LAYERS:-36}"
 MAX_NEW_TOKENS="${MAX_NEW_TOKENS:-16}"
 PROMPT="${PROMPT:-Who are you?}"
+PREFILL_CS="${PREFILL_CS:-16,32,64,128}"
+KV_TOKENS="${KV_TOKENS:-1024}"
+PACKAGE_NAME="${PACKAGE_NAME:-Qwen3-4B-Instruct-2507-w4.refft}"
 
 # -------------------------------------------------------------- device ssh --
 TARGET_PLATFORM="${TARGET_PLATFORM:-linux}"
@@ -41,19 +45,26 @@ SSH_BIN="${SSH_BIN:-ssh}"
 SSH_OPTS="${SSH_OPTS:--o StrictHostKeyChecking=accept-new -o ConnectTimeout=15}"
 SSH_PASSWORD="${SSH_PASSWORD:-${REFFT_SSH_PASSWORD:-}}"
 
-# On-device runtime (refft-hexagon vm). Unique skel basename so FastRPC does
-# not reuse a cached v73 image from /tmp or an older product install.
 DEVICE_ROOT="${DEVICE_ROOT:-/tmp/refft_hexagon_qwen3_4b}"
 HEXAGON_VERSION="${HEXAGON_VERSION:-v73}"
 SKEL_BASENAME="${SKEL_BASENAME:-librefft_hexagon_v73_qwen.so}"
 PKG_LIB_DIR="${PKG_LIB_DIR:-/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu}"
+SERVE_PORT="${SERVE_PORT:-8080}"
+# Debug-only VISA VM.
 VM_PORT="${VM_PORT:-5599}"
 VM_HOST="${VM_HOST:-10.10.0.151}"
+
+# Cached WH-I4 pages (host or pulled from the board).
+DEVICE_PAGES_DIR="${DEVICE_PAGES_DIR:-/tmp/refft_hexagon_ops_iq9075/visa/qwen3_bins/v6_L36_H2560_hd128_kv8_qwen3_4b_instruct_2507_w4a16_pcq_safetensors_t1782627194_wh_dual}"
 
 # ---------------------------------------------------------------- host dirs --
 WORK_DIR="${WORK_DIR:-${HARDWARE_ROOT}/.work}"
 DOWNLOAD_DIR="${DOWNLOAD_DIR:-${WORK_DIR}/downloads}"
 REPORT_DIR="${REPORT_DIR:-${HARDWARE_ROOT}/reports}"
+PAGES_DIR="${PAGES_DIR:-${WORK_DIR}/pages}"
+BUNDLE_DIR="${BUNDLE_DIR:-${WORK_DIR}/.bundle_${PACKAGE_NAME%.refft}}"
+RFTB_LOCAL="${RFTB_LOCAL:-${WORK_DIR}/${PACKAGE_NAME}}"
+DEVICE_MODEL="${DEVICE_MODEL:-${DEVICE_ROOT}/${PACKAGE_NAME}}"
 
 # ---------------------------------------------------------------- utilities --
 log()  { printf '\033[1;36m==>\033[0m %s\n' "$*" >&2; }
@@ -113,8 +124,52 @@ ensure_venv() {
   PYTHON_BIN="${VENV_DIR}/bin/python"
 }
 
+require_runtime() {
+  require_device
+  dev_shell "test -x ${DEVICE_ROOT}/bin/refft-hexagon" \
+    || die "runtime missing on ${SSH_HOST}:${DEVICE_ROOT}; run scripts/install.sh"
+}
+
+require_model() {
+  require_device
+  dev_shell "test -f ${DEVICE_MODEL} && test \$(stat -c%s ${DEVICE_MODEL} 2>/dev/null || echo 0) -gt 1000000" \
+    || die "RFTB missing on device: ${DEVICE_MODEL} (run scripts/export.sh --push)"
+}
+
+# Library / FastRPC env for on-device `refft-hexagon cli|serve`. No model knobs.
+device_product_prefix() {
+  printf 'cd %s && LD_LIBRARY_PATH=%s/lib:%s:${LD_LIBRARY_PATH:-} ADSP_LIBRARY_PATH=/:%s/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1 DSP_LIBRARY_PATH=%s/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp REFFT_HEXAGON_MODULE_PATH=/%s REFFT_HEXAGON_ARCH_VERSION=73 REFFT_HEXAGON_TEST_DEVICE_ID=0' \
+    "${DEVICE_ROOT}" \
+    "${DEVICE_ROOT}" "${PKG_LIB_DIR}" \
+    "${DEVICE_ROOT}" \
+    "${DEVICE_ROOT}" \
+    "${SKEL_BASENAME}"
+}
+
+# Stop only this package's refft-hexagon (DEVICE_ROOT binary, or our vm).
+stop_our_hexagon() {
+  require_device
+  dev_shell "bash -s" <<EOS
+set +e
+STAGE='${DEVICE_ROOT}'
+ps -eo pid=,args= | awk -v s="\$STAGE" '
+  /refft-hexagon/ && !/awk/ && (\$0 ~ s || \$0 ~ /refft-hexagon[ ]vm/) {print \$1}
+' | while read -r p; do
+  echo "[env] stop refft-hexagon pid=\$p"
+  kill "\$p" 2>/dev/null || sudo -n kill "\$p" 2>/dev/null
+done
+sleep 1
+ps -eo pid=,args= | awk -v s="\$STAGE" '
+  /refft-hexagon/ && !/awk/ && (\$0 ~ s || \$0 ~ /refft-hexagon[ ]vm/) {print \$1}
+' | while read -r p; do
+  kill -9 "\$p" 2>/dev/null || sudo -n kill -9 "\$p" 2>/dev/null
+done
+true
+EOS
+}
+
 require_vm() {
-  "${PYTHON_BIN}" - <<PY
+  "${PYTHON_BIN:-python3}" - <<PY
 import socket, sys
 try:
     s = socket.create_connection(("${VM_HOST}", int("${VM_PORT}")), 5)
@@ -125,16 +180,4 @@ except OSError as e:
 PY
 }
 
-# Remote env for `refft-hexagon vm`. MODULE_PATH is a leading-slash basename
-# so FastRPC loads from ADSP_LIBRARY_PATH (/ + /usr/lib/rfsa/adsp + cdsp),
-# not from a /tmp host path the DSP cannot map.
-device_vm_env_prefix() {
-  printf 'cd %s && LD_LIBRARY_PATH=%s/lib:%s ADSP_LIBRARY_PATH=/:%s/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1 DSP_LIBRARY_PATH=%s/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp REFFT_HEXAGON_MODULE_PATH=/%s REFFT_HEXAGON_ARCH_VERSION=73 REFFT_HEXAGON_TEST_DEVICE_ID=0' \
-    "${DEVICE_ROOT}" \
-    "${DEVICE_ROOT}" "${PKG_LIB_DIR}" \
-    "${DEVICE_ROOT}" \
-    "${DEVICE_ROOT}" \
-    "${SKEL_BASENAME}"
-}
-
-mkdir -p "${WORK_DIR}" "${DOWNLOAD_DIR}" "${REPORT_DIR}/logs"
+mkdir -p "${WORK_DIR}" "${DOWNLOAD_DIR}" "${REPORT_DIR}/logs" "${REPORT_DIR}/runs"

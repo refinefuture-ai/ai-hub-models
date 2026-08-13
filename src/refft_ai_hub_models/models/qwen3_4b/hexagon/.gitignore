@@ -1,5 +1,7 @@
 .venv/
 .work/
-reports/logs/
 __pycache__/
 *.pyc
+*.egg-info/
+dist/
+build/

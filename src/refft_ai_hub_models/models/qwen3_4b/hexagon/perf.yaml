@@ -1,0 +1,69 @@
+# Qwen3-4B-Instruct-2507 on refft-hexagon.
+#
+# From reports/runs/20260812_225550.json (scripts/perf.sh).
+# Official clocks are [metrics.genie.query.kpis]. Init is not TTFT.
+# Prefill C=64 / C=128 use just-filled --token_ids (no pad).
+# TTFT and decode TPS use "Who are you?" max_new_tokens=12 ignore_eos.
+supported_devices:
+  - "Dragonwing IQ-9075 (QCS9075) 1×HTP"
+supported_chipsets:
+  - qualcomm-qcs9075
+devices:
+  Dragonwing IQ-9075 (QCS9075) 1×HTP:
+    status: measured
+    device_model: QCS9075
+    soc: QCS9075
+    board: Dragonwing IQ-9075 EVK
+    host_ip: "10.10.0.151"
+    arch: aarch64
+    chipset: qualcomm-qcs9075
+    hexagon_arch: v73
+    target: linux
+    runtime: refft-hexagon
+    runtime_release: 0.6.5.dev672+gbc3f6c0ac
+    runtime_run: "https://github.com/refinefuture-ai/refft/actions/runs/31664968368"
+    model_package: Qwen3-4B-Instruct-2507-w4.refft
+    date_utc: "2026-08-12T22:55:50Z"
+    device_world: 1
+    physical_htp_count: 1
+    source_run: reports/runs/20260812_225550.json
+    headline:
+      ttft_ms: 131.43
+      decode_tokens_per_second: 18.8
+      tpot_ms: 53.19
+      prefill_tokens_per_second_c64: 334.45
+      prefill_tokens_per_second_c128: 400.0
+    measurements:
+      prefill_c64:
+        method: just-filled token_ids
+        prompt_tokens: 64
+        selected_c: 64
+        just_filled: true
+        max_new_tokens: 1
+        prompt_processing_rate: 334.45
+        time_to_first_token_ms: 191.36
+        log: reports/logs/prefill_c64_20260812_225550.log
+        source: metrics.genie.query.kpis
+      prefill_c128:
+        method: just-filled token_ids
+        prompt_tokens: 128
+        selected_c: 128
+        just_filled: true
+        max_new_tokens: 1
+        prompt_processing_rate: 400.0
+        time_to_first_token_ms: 320.0
+        log: reports/logs/prefill_c128_20260812_225550.log
+        source: metrics.genie.query.kpis
+      who_are_you:
+        prompt: Who are you?
+        prompt_tokens: 12
+        selected_c: 16
+        max_new_tokens: 12
+        ignore_eos: true
+        time_to_first_token_ms: 131.43
+        token_generation_rate: 18.8
+        token_generation_time_ms: 585.13
+        mean_tpot_ms: 53.19
+        num_generated_tokens: 12
+        log: reports/logs/who_are_you_20260812_225550.log
+        source: metrics.genie.query.kpis

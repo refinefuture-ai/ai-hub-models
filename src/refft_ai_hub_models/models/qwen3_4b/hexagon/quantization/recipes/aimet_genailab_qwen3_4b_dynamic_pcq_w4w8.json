@@ -1,0 +1,68 @@
+{
+  "scheme": "aimet_pcq_w4w8",
+  "notes": [
+    "Qwen3-4B: AIMET/QAI Hub W4A16 PCQ + AdaScale recipe (qwen34_w4a16_adascale).",
+    "Source: qai_hub_models/models/qwen3_4b + AIMET GenAILab precision defaults.",
+    "Unsloth Dynamic Quant 2.0: embed W8, first/last layer W8, sensitivity promote, rest W4-PCQ."
+  ],
+  "aimet_genailab": {
+    "model_id": "Qwen/Qwen3-4B",
+    "checkpoint_asset": "qwen34_w4a16_adascale",
+    "source_files": [
+      "qai_hub_models/models/qwen3_4b/model.py",
+      "qai_hub_models/models/qwen3_4b/quantize.py",
+      "qai_hub_models/models/_shared/llm/model.py",
+      "GenAILab/CONFIG.md"
+    ],
+    "precision": {
+      "activations": "int16",
+      "kv_cache": "int8",
+      "embedding": "int16",
+      "lm_head": {"qtype": "int8", "granularity": "PCQ"},
+      "blocks": {"default": {"qtype": "int4", "granularity": "PCQ"}}
+    },
+    "recipe": [
+      {"name": "SpinQuant"},
+      {
+        "name": "AdaScale",
+        "num_batches": 128,
+        "num_iterations": 2048,
+        "dataset": {"name": "Wikitext", "split": "train"}
+      },
+      {
+        "name": "Calibration",
+        "dataset": {"name": "Wikitext", "split": "train"}
+      }
+    ]
+  },
+  "activation_dtype": "ufixed16",
+  "quantization": {"zero_point_policy": "centered"},
+  "ufixed4x2": {"scale_granularity": "channel", "zero_point": 8},
+  "ufixed8": {"scale_granularity": "channel", "zero_point": 128},
+  "dynamic": {
+    "enabled": true,
+    "protect_roles_w8": ["embedding", "lm_head", "router_gate"],
+    "protect_roles_dense": ["norm", "bias", "conv_depthwise", "other"],
+    "protect_layer_indices_w8": [0, 35],
+    "sensitivity_promote_enabled": true,
+    "sensitivity_promote_fraction": 0.08,
+    "max_w8_fraction": 0.30,
+    "default_linear_kind": "ufixed4x2"
+  },
+  "algorithms": {
+    "pcq": {"enabled": true},
+    "dynamic_quant_2_0": {"enabled": true},
+    "spinquant": {"enabled": true, "status": "partial"},
+    "adascale": {
+      "enabled": true,
+      "num_batches": 128,
+      "num_iterations": 2048,
+      "status": "weight_mse_scale_search_proxy"
+    }
+  },
+  "calibration": {
+    "file": "data/calibration/wikitext2_valid_prompts_64.txt",
+    "limit": 128,
+    "max_length": 128
+  }
+}

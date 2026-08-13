@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Qwen3-4B on refft-hexagon -- install
+#  Qwen3-4B on refft-hexagon — install
 #
-#  Local uv env + the ubuntu-aarch64 runtime on the IQ-9075 board:
+#  One-shot bring-up of the hardware package:
 #
 #    1. uv venv under this hardware package (hexagon/.venv)
-#    2. install the pinned refft Python wheel from the GitHub Actions run
+#    2. editable-install this package + the pinned refft Python wheel
 #    3. download refft-hexagon ubuntu-aarch64-v73
-#    4. push bin + skel to the board and start `refft-hexagon vm`
+#    4. push bin + skel to the board
+#
+#  Does not start the VM. Product path is export.sh then cli/serve/perf.
+#  `scripts/debug.sh vm start` is the debug-only VISA server.
 #
 #  Usage:
 #      scripts/install.sh
@@ -32,8 +35,9 @@ while [[ $# -gt 0 ]]; do
     --ssh-host)     SSH_HOST="$2"; shift 2 ;;
     --skip-python)  SKIP_PYTHON=1; shift ;;
     --skip-runtime) SKIP_RUNTIME=1; shift ;;
+    --no-serve)     shift ;;  # kept for compatibility; install never starts serve/vm
     --force)        FORCE=1; shift ;;
-    -h|--help)      sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help)      sed -n '2,24p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
@@ -52,13 +56,14 @@ install_python() {
 
   local wheel
   wheel="$(find_wheel)"
-  log "install refft from ${wheel}"
+  log "install ${HARDWARE_ROOT} + refft from ${wheel}"
   "${UV_BIN}" pip install --python "${PYTHON_BIN}" --reinstall-package refft \
-    "${wheel}" "numpy>=1.21" "tokenizers>=0.13"
+    -e "${HARDWARE_ROOT}" "${wheel}"
   "${PYTHON_BIN}" - <<'PY'
 from importlib.metadata import version
-import refft, refft.visa, refft.client
+import refft, refft.visa, refft.client, qwen3_4b
 print(f"refft {version('refft')}  {refft.__file__}")
+print(f"qwen3_4b {qwen3_4b.__file__}")
 PY
 }
 
@@ -130,8 +135,8 @@ find_hexagon_tar() {
   printf '%s\n' "${cached}"
 }
 
-# ------------------------------------------------------- 3. push + start vm --
-push_and_start_vm() {
+# --------------------------------------------------------------- 3. push --
+push_runtime() {
   local runtime_dir="$1"
   require_device
   log "push runtime -> ${SSH_HOST}:${DEVICE_ROOT}"
@@ -141,61 +146,6 @@ push_and_start_vm() {
   dev_push "${runtime_dir}/lib/librefft_hexagon_v73.so" \
     "${DEVICE_ROOT}/lib/librefft_hexagon_v73.so.new"
   dev_shell "mv -f ${DEVICE_ROOT}/bin/refft-hexagon.new ${DEVICE_ROOT}/bin/refft-hexagon && mv -f ${DEVICE_ROOT}/lib/librefft_hexagon_v73.so.new ${DEVICE_ROOT}/lib/librefft_hexagon_v73.so"
-
-  log "install skel ${SKEL_BASENAME} and start refft-hexagon vm :${VM_PORT}"
-  # Unique basename + install under / and the ADSP dirs. FastRPC cannot load
-  # a skel from /tmp; MODULE_PATH=/basename is the working IQ-9075 pattern.
-  dev_shell "bash -s" <<EOS
-set -euo pipefail
-STAGE='${DEVICE_ROOT}'
-SKEL='${SKEL_BASENAME}'
-PKG_LIB='${PKG_LIB_DIR}'
-chmod 755 "\${STAGE}/bin/refft-hexagon" "\${STAGE}/lib/librefft_hexagon_v73.so"
-cp -f "\${STAGE}/lib/librefft_hexagon_v73.so" "\${STAGE}/lib/\${SKEL}"
-cp -f "\${STAGE}/lib/librefft_hexagon_v73.so" "\${STAGE}/lib/librefft_hexagon_skel_v73.so"
-for dest in \
-  /\${SKEL} \
-  /librefft_hexagon_skel_v73.so \
-  /usr/lib/rfsa/adsp/\${SKEL} \
-  /usr/lib/dsp/cdsp/\${SKEL} \
-  /usr/lib/dsp/cdsp1/\${SKEL} \
-  /usr/lib/rfsa/adsp/librefft_hexagon_skel_v73.so \
-  /usr/lib/dsp/cdsp/librefft_hexagon_skel_v73.so
-do
-  ddir=\$(dirname "\$dest")
-  if [[ "\$dest" == /\${SKEL} || "\$dest" == /librefft_hexagon_skel_v73.so || -d "\$ddir" ]]; then
-    sudo -n install -m 755 "\${STAGE}/lib/librefft_hexagon_v73.so" "\$dest" || true
-  fi
-done
-sudo -n chmod 666 /dev/fastrpc-cdsp /dev/fastrpc-cdsp-secure \
-  /dev/fastrpc-cdsp1 /dev/fastrpc-cdsp1-secure 2>/dev/null || true
-# Restart only our VM; leave cdsprpcd and any product cli alone.
-for p in \$(ps -eo pid=,args= | awk '/refft-hexagon[ ]vm/ && !/awk/ {print \$1}'); do
-  echo "[prep] stop refft-hexagon vm pid=\$p"
-  kill "\$p" 2>/dev/null || sudo -n kill "\$p" 2>/dev/null || true
-done
-sleep 1
-for p in \$(ps -eo pid=,args= | awk '/refft-hexagon[ ]vm/ && !/awk/ {print \$1}'); do
-  kill -9 "\$p" 2>/dev/null || sudo -n kill -9 "\$p" 2>/dev/null || true
-done
-: > "\${STAGE}/logs/vm.log"
-cd "\${STAGE}"
-nohup env \\
-  LD_LIBRARY_PATH="\${STAGE}/lib:\${PKG_LIB}:\${LD_LIBRARY_PATH:-}" \\
-  ADSP_LIBRARY_PATH="/:\${STAGE}/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1" \\
-  DSP_LIBRARY_PATH="\${STAGE}/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp" \\
-  CDSP_LIBRARY_PATH="\${STAGE}/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp" \\
-  REFFT_HEXAGON_ARCH_VERSION=73 \\
-  REFFT_HEXAGON_MODULE_PATH=/\${SKEL} \\
-  REFFT_HEXAGON_TEST_DEVICE_ID=0 \\
-  "\${STAGE}/bin/refft-hexagon" vm --runtime=htp ${VM_PORT} \\
-  >"\${STAGE}/logs/vm.log" 2>&1 < /dev/null &
-echo "started pid=\$!"
-sleep 2
-ps -eo pid=,args= | awk '/refft-hexagon[ ]vm/ && !/awk/'
-ss -lntp 2>/dev/null | grep ${VM_PORT} || true
-head -20 "\${STAGE}/logs/vm.log"
-EOS
 }
 
 smoke() {
@@ -203,15 +153,13 @@ smoke() {
   info "soc=$(dev_shell 'cat /sys/devices/soc0/machine 2>/dev/null || echo unknown' | tr -d '\r')"
   info "host=$(dev_shell hostname | tr -d '\r')"
   PYTHON_BIN="${VENV_DIR}/bin/python"
-  require_vm
-  info "vm listening on ${VM_HOST}:${VM_PORT}"
-  "${PYTHON_BIN}" -c "from importlib.metadata import version; print('refft', version('refft'))"
+  "${PYTHON_BIN}" -c "from importlib.metadata import version; import qwen3_4b; print('refft', version('refft')); print('qwen3_4b', qwen3_4b.__file__)"
 }
 
 main() {
   log "qwen3_4b hexagon install  run=${REFFT_GH_RUN}  ver=${REFFT_VERSION}"
   info "venv=${VENV_DIR}"
-  info "ssh=${SSH_HOST}  vm=${VM_HOST}:${VM_PORT}  stage=${DEVICE_ROOT}"
+  info "ssh=${SSH_HOST}  stage=${DEVICE_ROOT}"
   if [[ "${SKIP_PYTHON}" -eq 0 ]]; then
     install_python
   else
@@ -220,12 +168,15 @@ main() {
   if [[ "${SKIP_RUNTIME}" -eq 0 ]]; then
     local runtime_dir
     runtime_dir="$(extract_hexagon_pkg)"
-    push_and_start_vm "${runtime_dir}"
+    push_runtime "${runtime_dir}"
   fi
   smoke
   log "install complete"
-  info "run a prompt:  scripts/run_cli.sh --prompt 'Who are you?'"
-  info "run a sweep:   scripts/run_perf.sh"
+  info "export:  scripts/export.sh --push"
+  info "cli:     scripts/cli.sh --prompt 'Who are you?'"
+  info "perf:    scripts/perf.sh"
+  info "serve:   scripts/serve.sh start"
+  info "debug:   scripts/debug.sh vm start"
 }
 
 main "$@"
