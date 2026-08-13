@@ -24,8 +24,8 @@ PYTHON_BIN="${PYTHON_BIN:-${VENV_DIR}/bin/python}"
 
 # ---------------------------------------------------------- refft artifacts --
 REFFT_REPO="${REFFT_REPO:-refinefuture-ai/refft}"
-REFFT_GH_RUN="${REFFT_GH_RUN:-31664968368}"
-REFFT_VERSION="${REFFT_VERSION:-0.6.5.dev672+gbc3f6c0ac}"
+REFFT_GH_RUN="${REFFT_GH_RUN:-31679317150}"
+REFFT_VERSION="${REFFT_VERSION:-0.6.5.dev682+g9833e0505}"
 REFFT_WHEEL_NAME="${REFFT_WHEEL_NAME:-refft-${REFFT_VERSION}-py3-none-any.whl}"
 REFFT_HEXAGON_ASSET="${REFFT_HEXAGON_ASSET:-refft-hexagon-${REFFT_VERSION}-ubuntu-aarch64-v73.tar.xz}"
 
@@ -36,7 +36,9 @@ MAX_NEW_TOKENS="${MAX_NEW_TOKENS:-16}"
 PROMPT="${PROMPT:-Who are you?}"
 PREFILL_CS="${PREFILL_CS:-16,32,64,128}"
 KV_TOKENS="${KV_TOKENS:-1024}"
-PACKAGE_NAME="${PACKAGE_NAME:-Qwen3-4B-Instruct-2507-w4.refft}"
+PACKAGE_NAME_1="${PACKAGE_NAME_1:-Qwen3-4B-Instruct-2507-w4.refft}"
+PACKAGE_NAME_2="${PACKAGE_NAME_2:-Qwen3-4B-Instruct-2507-w4-2htp.refft}"
+PACKAGE_NAME="${PACKAGE_NAME:-${PACKAGE_NAME_1}}"
 
 # -------------------------------------------------------------- device ssh --
 TARGET_PLATFORM="${TARGET_PLATFORM:-linux}"
@@ -47,9 +49,12 @@ SSH_PASSWORD="${SSH_PASSWORD:-${REFFT_SSH_PASSWORD:-}}"
 
 DEVICE_ROOT="${DEVICE_ROOT:-/tmp/refft_hexagon_qwen3_4b}"
 HEXAGON_VERSION="${HEXAGON_VERSION:-v73}"
-SKEL_BASENAME="${SKEL_BASENAME:-librefft_hexagon_v73_qwen.so}"
+# Same basename as the refft-hexagon ubuntu-aarch64-v73 tarball
+# (lib/librefft_hexagon_v73.so). Not a model-specific skel.
+SKEL_BASENAME="${SKEL_BASENAME:-librefft_hexagon_v73.so}"
 PKG_LIB_DIR="${PKG_LIB_DIR:-/workspace/refinefuture-ai/pkg-root/usr/lib/aarch64-linux-gnu}"
 SERVE_PORT="${SERVE_PORT:-8080}"
+WORLD_SIZE="${WORLD_SIZE:-1}"
 # Debug-only VISA VM.
 VM_PORT="${VM_PORT:-5599}"
 VM_HOST="${VM_HOST:-10.10.0.151}"
@@ -65,6 +70,23 @@ PAGES_DIR="${PAGES_DIR:-${WORK_DIR}/pages}"
 BUNDLE_DIR="${BUNDLE_DIR:-${WORK_DIR}/.bundle_${PACKAGE_NAME%.refft}}"
 RFTB_LOCAL="${RFTB_LOCAL:-${WORK_DIR}/${PACKAGE_NAME}}"
 DEVICE_MODEL="${DEVICE_MODEL:-${DEVICE_ROOT}/${PACKAGE_NAME}}"
+
+# Point PACKAGE_NAME / RFTB / DEVICE_MODEL at the 1× or 2× file.
+# 1× and 2× are separate RFTBs (do not mix). 1× has no collectives.
+apply_world_paths() {
+  local world="${1:-${WORLD_SIZE:-1}}"
+  WORLD_SIZE="${world}"
+  if [[ -z "${PACKAGE_NAME_SET:-}" ]]; then
+    if [[ "${world}" == "2" ]]; then
+      PACKAGE_NAME="${PACKAGE_NAME_2}"
+    else
+      PACKAGE_NAME="${PACKAGE_NAME_1}"
+    fi
+  fi
+  BUNDLE_DIR="${WORK_DIR}/.bundle_${PACKAGE_NAME%.refft}"
+  RFTB_LOCAL="${WORK_DIR}/${PACKAGE_NAME}"
+  DEVICE_MODEL="${DEVICE_ROOT}/${PACKAGE_NAME}"
+}
 
 # ---------------------------------------------------------------- utilities --
 log()  { printf '\033[1;36m==>\033[0m %s\n' "$*" >&2; }
@@ -138,12 +160,32 @@ require_model() {
 
 # Library / FastRPC env for on-device `refft-hexagon cli|serve`. No model knobs.
 device_product_prefix() {
-  printf 'cd %s && LD_LIBRARY_PATH=%s/lib:%s:${LD_LIBRARY_PATH:-} ADSP_LIBRARY_PATH=/:%s/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1 DSP_LIBRARY_PATH=%s/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp REFFT_HEXAGON_MODULE_PATH=/%s REFFT_HEXAGON_ARCH_VERSION=73 REFFT_HEXAGON_TEST_DEVICE_ID=0' \
+  local world="${1:-${WORLD_SIZE:-1}}"
+  printf 'cd %s && LD_LIBRARY_PATH=%s/lib:%s:${LD_LIBRARY_PATH:-} ADSP_LIBRARY_PATH=/:%s/lib:/usr/lib/rfsa/adsp:/usr/lib/dsp/cdsp:/usr/lib/dsp/cdsp1 DSP_LIBRARY_PATH=%s/lib:/usr/lib/dsp/cdsp:/usr/lib/rfsa/adsp REFFT_HEXAGON_MODULE_PATH=/%s REFFT_HEXAGON_ARCH_VERSION=73 REFFT_HEXAGON_TEST_DEVICE_ID=0 REFFT_HEXAGON_PHYSICAL_HTP_COUNT=%s REFFT_HEXAGON_DEVICE_WORLD=%s' \
     "${DEVICE_ROOT}" \
     "${DEVICE_ROOT}" "${PKG_LIB_DIR}" \
     "${DEVICE_ROOT}" \
     "${DEVICE_ROOT}" \
-    "${SKEL_BASENAME}"
+    "${SKEL_BASENAME}" \
+    "${world}" "${world}"
+}
+
+prep_dual_htp() {
+  local world="${1:-1}"
+  [[ "${world}" == "2" ]] || return 0
+  require_device
+  log "prep cdsp1 for 2×HTP"
+  dev_shell "bash -s" <<'EOS'
+set +e
+sudo -n chmod 666 /dev/fastrpc-cdsp /dev/fastrpc-cdsp-secure \
+  /dev/fastrpc-cdsp1 /dev/fastrpc-cdsp1-secure 2>/dev/null
+if [[ -x /usr/sbin/cdsprpcd ]]; then
+  pgrep -x cdsprpcd >/dev/null 2>&1 || sudo -n /usr/sbin/cdsprpcd >/dev/null 2>&1 &
+  sudo -n /usr/sbin/cdsprpcd rootpd cdsp1 >/dev/null 2>&1 &
+  sleep 1
+fi
+true
+EOS
 }
 
 # Stop only this package's refft-hexagon (DEVICE_ROOT binary, or our vm).

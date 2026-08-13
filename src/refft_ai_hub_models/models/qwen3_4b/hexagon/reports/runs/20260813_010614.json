@@ -1,0 +1,187 @@
+{
+  "source": "refft-hexagon cli --model",
+  "model": "/tmp/refft_hexagon_qwen3_4b/Qwen3-4B-Instruct-2507-w4.refft",
+  "date_utc": "2026-08-13T08:06:33Z",
+  "runtime_release": "0.6.5.dev682+g9833e0505",
+  "runtime_run": "https://github.com/refinefuture-ai/refft/actions/runs/31679317150",
+  "device_world": 1,
+  "prefill": {
+    "c64": {
+      "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/prefill_c64_w1_20260813_010614.log",
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 64,
+          "total_output_tokens": 1
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 191.29,
+          "mean_tpot_ms": 0.0,
+          "mean_itl_ms": 0.0,
+          "mean_e2el_ms": 191.3
+        },
+        "vllm.throughput": {
+          "request_throughput": 5.23,
+          "output_throughput": 5.23,
+          "total_token_throughput": 339.78,
+          "decode_tps_from_tpot": 0.0
+        },
+        "runner": {
+          "prefill_ms": 191.29,
+          "decode_ms": 0.01,
+          "total_generate_ms": 191.3
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 3061.3
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 191.3
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 64,
+          "prompt_processing_rate": 334.56,
+          "time_to_first_token_ms": 191.29,
+          "num_generated_tokens": 1,
+          "token_generation_rate": 0.0,
+          "token_generation_time_ms": 0.0
+        }
+      },
+      "prompt_tokens": 64,
+      "prefill_tok_s": 334.56,
+      "ttft_ms": 191.29,
+      "tps": 0.0,
+      "decode_ms": 0.0,
+      "new_tokens": 1,
+      "tpot_ms": 0.0,
+      "selected_c": 64,
+      "just_filled": true
+    },
+    "c128": {
+      "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/prefill_c128_w1_20260813_010614.log",
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 128,
+          "total_output_tokens": 1
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 319.74,
+          "mean_tpot_ms": 0.0,
+          "mean_itl_ms": 0.0,
+          "mean_e2el_ms": 319.75
+        },
+        "vllm.throughput": {
+          "request_throughput": 3.13,
+          "output_throughput": 3.13,
+          "total_token_throughput": 403.45,
+          "decode_tps_from_tpot": 0.0
+        },
+        "runner": {
+          "prefill_ms": 319.74,
+          "decode_ms": 0.01,
+          "total_generate_ms": 319.75
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 3066.24
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 319.75
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 128,
+          "prompt_processing_rate": 400.33,
+          "time_to_first_token_ms": 319.74,
+          "num_generated_tokens": 1,
+          "token_generation_rate": 0.0,
+          "token_generation_time_ms": 0.0
+        }
+      },
+      "prompt_tokens": 128,
+      "prefill_tok_s": 400.33,
+      "ttft_ms": 319.74,
+      "tps": 0.0,
+      "decode_ms": 0.0,
+      "new_tokens": 1,
+      "tpot_ms": 0.0,
+      "selected_c": 128,
+      "just_filled": true
+    }
+  },
+  "who_are_you": {
+    "prompt": "Who are you?",
+    "max_new_tokens": 12,
+    "ignore_eos": true,
+    "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/who_are_you_w1_20260813_010614.log",
+    "metrics": {
+      "vllm": {
+        "completed": 1,
+        "timing_source": "runner"
+      },
+      "vllm.tokens": {
+        "total_input_tokens": 12,
+        "total_output_tokens": 12
+      },
+      "vllm.latency": {
+        "mean_ttft_ms": 126.78,
+        "mean_tpot_ms": 49.02,
+        "mean_itl_ms": 49.02,
+        "mean_e2el_ms": 666.05
+      },
+      "vllm.throughput": {
+        "request_throughput": 1.5,
+        "output_throughput": 18.02,
+        "total_token_throughput": 36.03,
+        "decode_tps_from_tpot": 20.4
+      },
+      "runner": {
+        "prefill_ms": 126.78,
+        "decode_ms": 539.27,
+        "total_generate_ms": 666.05
+      },
+      "genie.create": {
+        "event": "GenieDialog_create",
+        "init_time_ms": 3042.16
+      },
+      "genie.query": {
+        "event": "GenieDialog_query",
+        "duration_ms": 666.05
+      },
+      "genie.query.kpis": {
+        "num_prompt_tokens": 12,
+        "prompt_processing_rate": 94.66,
+        "time_to_first_token_ms": 126.78,
+        "num_generated_tokens": 12,
+        "token_generation_rate": 20.4,
+        "token_generation_time_ms": 539.27
+      }
+    },
+    "prompt_tokens": 12,
+    "prefill_tok_s": 94.66,
+    "ttft_ms": 126.78,
+    "tps": 20.4,
+    "decode_ms": 539.27,
+    "new_tokens": 12,
+    "tpot_ms": 49.02,
+    "selected_c": 16,
+    "raw_prompt_tokens": 12,
+    "pad_id": 151643,
+    "just_filled": false
+  },
+  "ttft_ms": 126.78,
+  "tps": 20.4,
+  "tpot_ms": 49.02,
+  "prefill_tok_s_c64": 334.56,
+  "prefill_tok_s_c128": 400.33,
+  "ok": true,
+  "errors": []
+}

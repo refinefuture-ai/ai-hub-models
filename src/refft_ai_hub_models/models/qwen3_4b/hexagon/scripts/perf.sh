@@ -14,6 +14,11 @@
 #
 #  Usage:
 #      scripts/perf.sh
+#      scripts/perf.sh --world-size 1
+#      scripts/perf.sh --world-size 2
+#
+#  1×HTP and 2×HTP are two devices in perf.yaml (same field layout as
+#  lfm2_5_8b_a1b). Each successful run collects board system_info.
 # =============================================================================
 set -euo pipefail
 
@@ -24,10 +29,13 @@ source "${SCRIPTS_DIR}/env.sh"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ssh-host) SSH_HOST="$2"; shift 2 ;;
-    -h|--help)  sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -w|--world-size|--world_size) WORLD_SIZE="$2"; shift 2 ;;
+    -h|--help)  sed -n '2,24p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
+WORLD_SIZE="${WORLD_SIZE:-1}"
+apply_world_paths "${WORLD_SIZE}"
 
 ensure_venv
 require_runtime
@@ -43,15 +51,16 @@ n128="$(awk -F, '{print NF}' <<<"${IDS128}")"
 [[ "${n64}" == "64" ]] || die "expected 64 token ids, got ${n64}"
 [[ "${n128}" == "128" ]] || die "expected 128 token ids, got ${n128}"
 
-LOG64="${REPORT_DIR}/logs/prefill_c64_${STAMP}.log"
-LOG128="${REPORT_DIR}/logs/prefill_c128_${STAMP}.log"
-LOGWHO="${REPORT_DIR}/logs/who_are_you_${STAMP}.log"
+LOG64="${REPORT_DIR}/logs/prefill_c64_w${WORLD_SIZE}_${STAMP}.log"
+LOG128="${REPORT_DIR}/logs/prefill_c128_w${WORLD_SIZE}_${STAMP}.log"
+LOGWHO="${REPORT_DIR}/logs/who_are_you_w${WORLD_SIZE}_${STAMP}.log"
 
 run_one() {
   local name="$1" log="$2"; shift 2
-  log "${name} → ${log}"
+  log "${name} world=${WORLD_SIZE} → ${log}"
   set +e
-  "${SCRIPTS_DIR}/cli.sh" --print-perf-metrics --log "${log}" "$@"
+  "${SCRIPTS_DIR}/cli.sh" --world-size "${WORLD_SIZE}" \
+    --print-perf-metrics --log "${log}" "$@"
   local rc=$?
   set -e
   return "${rc}"
@@ -64,6 +73,7 @@ run_one who_are_you "${LOGWHO}" --ignore-eos --prompt "Who are you?" --max-new-t
 
 RUN_JSON="${REPORT_DIR}/runs/${STAMP}.json"
 log "record metrics → ${RUN_JSON}"
+export WORLD_SIZE REFFT_VERSION REFFT_GH_RUN SSH_HOST DEVICE_ROOT DEVICE_MODEL
 "${PYTHON_BIN}" - "${RUN_JSON}" "${DEVICE_MODEL}" "${LOG64}" "${LOG128}" "${LOGWHO}" <<'PY'
 import json, re, sys
 from pathlib import Path
@@ -128,6 +138,17 @@ who = parse(log_who)
 record = {
     "source": "refft-hexagon cli --model",
     "model": model,
+    "date_utc": __import__("datetime").datetime.now(
+        __import__("datetime").timezone.utc
+    ).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "runtime_release": __import__("os").environ.get(
+        "REFFT_VERSION", "0.6.5.dev682+g9833e0505"
+    ),
+    "runtime_run": (
+        "https://github.com/refinefuture-ai/refft/actions/runs/"
+        + __import__("os").environ.get("REFFT_GH_RUN", "31679317150")
+    ),
+    "device_world": int(__import__("os").environ.get("WORLD_SIZE", "1")),
     "prefill": {
         "c64": c64,
         "c128": c128,
@@ -189,11 +210,24 @@ sys.exit(2 if errs else 0)
 PY
 PARSE_RC=$?
 
+if [[ "${PARSE_RC}" -eq 0 ]]; then
+  log "append perf.yaml world=${WORLD_SIZE} (1×/2× are separate devices)"
+  "${PYTHON_BIN}" "${SCRIPTS_DIR}/write_perf_yaml.py" \
+    --run-json "${RUN_JSON}" \
+    --perf-yaml "${HARDWARE_ROOT}/perf.yaml" \
+    --hardware-root "${HARDWARE_ROOT}" \
+    --world-size "${WORLD_SIZE}" \
+    --ssh-host "${SSH_HOST}" \
+    --device-root "${DEVICE_ROOT}" \
+    --device-model "${DEVICE_MODEL}"
+fi
+
 log "done"
 info "logs: ${LOG64}"
 info "      ${LOG128}"
 info "      ${LOGWHO}"
 info "metrics: ${RUN_JSON}"
+info "perf.yaml: ${HARDWARE_ROOT}/perf.yaml"
 if [[ "${RC64}" != "0" || "${RC128}" != "0" || "${RCWHO}" != "0" || "${PARSE_RC}" != "0" ]]; then
   exit 1
 fi

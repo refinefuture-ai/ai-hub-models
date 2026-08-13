@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import shutil
+import struct
 import sys
 from collections.abc import Sequence
 from typing import Any
@@ -28,6 +29,11 @@ from typing import Any
 import numpy as np
 
 from qwen3_4b import modeling as M
+
+# Product contract (1× and 2×): pin-all weights + one VISA image per
+# program. Never emit GLM/LFM paged ``parts`` / resident_window>=1.
+_WEIGHT_SCHEDULE = "pin_all"
+_PROGRAM_IMPL = "single_image"
 
 
 def _export_embed_f16_to(
@@ -57,6 +63,220 @@ def _export_embed_f16_to(
             nbytes += len(raw)
     del codes
     return nbytes
+
+
+def _write_collective(
+    path: str, *, world: int, hidden: int, mt_plane: int
+) -> tuple[int, int]:
+    """SPMD collective arena (same header as LFM2 dual-HTP).
+
+    Returns ``(arena_bytes, collective_max_slot)``.
+    """
+    collective_max_slot = max(8192, int(hidden) * 4, int(mt_plane))
+    flag_bytes = 128
+    max_world = 4
+    header_raw = 32 + 2 * max_world * flag_bytes
+    header_bytes = (header_raw + 127) & ~127
+    slot_stride = (collective_max_slot + 127) & ~127
+    arena_bytes = header_bytes + slot_stride * world
+    arena_bytes = max(arena_bytes, 64 << 10)
+    hdr = bytearray(header_bytes)
+    struct.pack_into(
+        "<8I",
+        hdr,
+        0,
+        0x44434F4C,
+        3,
+        world,
+        collective_max_slot,
+        slot_stride,
+        header_bytes,
+        0,
+        0,
+    )
+    with open(path, "wb") as f:
+        f.write(bytes(hdr) + b"\x00" * (arena_bytes - header_bytes))
+    return arena_bytes, collective_max_slot
+
+
+def _pinall_single_program(**fields: Any) -> dict[str, Any]:
+    """One RegisterProgram image, pin-all weights. No paged ``parts``."""
+    if fields.get("parts"):
+        raise ValueError("Qwen3-4B forbids multi-part paged programs")
+    entry = {
+        "retain": True,
+        "resident_window": 0,
+        "weight_schedule": _WEIGHT_SCHEDULE,
+        "program_impl": _PROGRAM_IMPL,
+    }
+    entry.update(fields)
+    entry.pop("parts", None)
+    entry["retain"] = True
+    entry["resident_window"] = 0
+    return entry
+
+
+def _assert_pinall_single(programs: Sequence[dict[str, Any]]) -> None:
+    if not programs:
+        raise RuntimeError("no programs to export")
+    for p in programs:
+        if p.get("parts"):
+            raise RuntimeError(
+                f"program {p.get('id')} has parts; Qwen3-4B is pin-all "
+                "single-image only (1× and 2×)"
+            )
+        if int(p.get("resident_window") or 0) != 0:
+            raise RuntimeError(
+                f"program {p.get('id')} resident_window="
+                f"{p.get('resident_window')}; must be 0 (pin-all)"
+            )
+        if p.get("retain") is False:
+            raise RuntimeError(
+                f"program {p.get('id')} retain=false; pin-all requires retain"
+            )
+
+
+def _export_world2(
+    pkg: M.SafeTensorsRepo,
+    cfg: M.Qwen3Config,
+    *,
+    dest: str,
+    layers: int,
+    max_new: int,
+    prefill_Cs: list[int],
+    kv_tokens: int,
+    weight_layout: str,
+) -> dict[str, Any]:
+    """Pack rank0/rank1 WH-I4 pages + SPMD programs (2 all-reduces / layer)."""
+    os.makedirs(os.path.join(dest, "programs"), exist_ok=True)
+    world = 2
+    pages0, layer_map, lm_meta = M.pack_text_weights(
+        pkg, cfg, layers, layout=weight_layout, device_rank=0, device_world=world
+    )
+    pages1, _, _ = M.pack_text_weights(
+        pkg, cfg, layers, layout=weight_layout, device_rank=1, device_world=world
+    )
+    if len(pages0) != len(pages1):
+        raise RuntimeError("world2 rank page count mismatch")
+    for i, blob in enumerate(pages0):
+        with open(os.path.join(dest, f"page_{i}.bin"), "wb") as f:
+            f.write(blob)
+        print(f"[export w2] page_{i}.bin {len(blob) / 1e6:.1f} MB", flush=True)
+    for i, blob in enumerate(pages1):
+        with open(os.path.join(dest, f"page_{i}_r1.bin"), "wb") as f:
+            f.write(blob)
+        print(f"[export w2] page_{i}_r1.bin {len(blob) / 1e6:.1f} MB", flush=True)
+
+    dec_lay = M.make_layouts(
+        cfg, layers, max(prefill_Cs), max_new, kv_tokens=kv_tokens, device_world=world
+    )
+    dec_lay.weights = layer_map
+    dec_lay.lm_page = int(lm_meta.get("page", -1))
+    dec_lay.lm_codes_off = int(lm_meta.get("codes_off", 0))
+    dec_lay.lm_nsum_off = int(lm_meta.get("nsum_off", 0))
+    dec_lay.lm_scale_off = int(lm_meta.get("scale_off", 0))
+
+    dc = M.build_decode_program(dec_lay, device_world=world)
+    with open(os.path.join(dest, "programs", "decode.bin"), "wb") as f:
+        f.write(dc)
+    print(f"[export w2] decode.bin {len(dc)} B", flush=True)
+
+    n_pages = len(pages0)
+    wids = [f"w{i}" for i in range(n_pages)] + ["wc"]
+    programs: list[dict[str, Any]] = [
+        _pinall_single_program(
+            id="decode",
+            kind="decode",
+            path="programs/decode.bin",
+            bytes=len(dc),
+            kv_capacity=dec_lay.kv_capacity,
+            weights=wids,
+        )
+    ]
+
+    for C in prefill_Cs:
+        pf_lay = M.make_layouts(
+            cfg, layers, C, max_new, kv_tokens=kv_tokens, device_world=world
+        )
+        pf_lay.weights = layer_map
+        pf_lay.lm_page = dec_lay.lm_page
+        pf_lay.lm_codes_off = dec_lay.lm_codes_off
+        pf_lay.lm_nsum_off = dec_lay.lm_nsum_off
+        pf_lay.lm_scale_off = dec_lay.lm_scale_off
+        name = f"prefill_C{C}_base0_lm1.bin"
+        pf = M.build_prefill_program(
+            pf_lay, C, base_pos=0, run_lm_head=True, device_world=world
+        )
+        with open(os.path.join(dest, "programs", name), "wb") as f:
+            f.write(pf)
+        programs.append(
+            _pinall_single_program(
+                id=f"prefill_c{C}_lm1",
+                kind="prefill",
+                path=f"programs/{name}",
+                bytes=len(pf),
+                C=C,
+                base_pos=0,
+                run_lm_head=True,
+                runtime_base_pos=False,
+                pf_token_out=pf_lay.pf_token_out,
+                pf_in=pf_lay.pf_in,
+                pf_out=pf_lay.pf_out,
+                kv_capacity=pf_lay.kv_capacity,
+                weights=wids,
+            )
+        )
+        print(f"[export w2] {name} {len(pf)} B", flush=True)
+    _assert_pinall_single(programs)
+
+    mt_plane = max(prefill_Cs) * cfg.hidden_pad * 2
+    coll_bytes, collective_max_slot = _write_collective(
+        os.path.join(dest, "collective.bin"),
+        world=world,
+        hidden=cfg.hidden_pad,
+        mt_plane=mt_plane,
+    )
+    print(
+        f"[export w2] collective.bin {coll_bytes} B max_slot={collective_max_slot}",
+        flush=True,
+    )
+
+    catalog_pages = [
+        {
+            "id": f"w{i}",
+            "path": f"page_{i}.bin",
+            "path_rank1": f"page_{i}_r1.bin",
+            "role": "weight",
+            "bytes": len(pages0[i]),
+        }
+        for i in range(n_pages)
+    ]
+    catalog_pages.append(
+        {
+            "id": "wc",
+            "path": "collective.bin",
+            "role": "collective",
+            "bytes": coll_bytes,
+            "uncached": True,
+        }
+    )
+    return {
+        "device_world": 2,
+        "page_count": n_pages,
+        "page_sizes": [len(p) for p in pages0],
+        "catalog_pages": catalog_pages,
+        "programs": programs,
+        "kv_capacity": dec_lay.kv_capacity,
+        "dc_pos": dec_lay.dc_pos,
+        "dc_rope": dec_lay.dc_rope,
+        "dc_norms": dec_lay.dc_norms,
+        "dc_in": dec_lay.dc_in,
+        "dc_hidden_out": dec_lay.dc_hidden_out,
+        "weight_map": M._weight_map_to_json(layer_map),
+        "lm_meta": {k: int(v) for k, v in lm_meta.items()},
+        "collective_bytes": coll_bytes,
+        "collective_max_slot": collective_max_slot,
+    }
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -108,7 +328,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="flash_hmx",
         help="Prefill SDPA path env REFFT_SDPA_PATH",
     )
+    ap.add_argument(
+        "--worlds",
+        default="1",
+        help="exactly one device_world: 1 (1×HTP, no collectives) or "
+        "2 (2×HTP rank-sharded + collectives). Do not mix.",
+    )
     args = ap.parse_args(list(argv) if argv is not None else None)
+
+    worlds = sorted({int(x) for x in str(args.worlds).split(",") if x.strip()})
+    for w in worlds:
+        if w not in (1, 2):
+            raise SystemExit(f"device_world {w} not in {{1,2}}")
+    if not worlds:
+        raise SystemExit("empty --worlds")
+    if worlds not in ([1], [2]):
+        raise SystemExit(
+            "export 1×HTP and 2×HTP separately (--worlds 1 or --worlds 2); "
+            "do not mix them in one RFTB"
+        )
 
     sdpa = str(args.sdpa).strip().lower()
     if sdpa in ("flash_fp16", "flash", "fa", "auto", ""):
@@ -147,9 +385,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     lm_meta: dict[str, int]
     page_nbytes: list[int]
     n_pages: int
+    programs = []
 
-    reuse = str(args.reuse_pages_dir).strip()
-    if reuse:
+    kv_tokens = int(args.kv_tokens)
+    if kv_tokens <= 0:
+        kv_tokens = max(prefill_Cs) + max_new
+
+    skip_w1 = 1 not in worlds
+    if skip_w1:
+        print("[export] skip 1×HTP pack (--worlds has no 1)", flush=True)
+        n_pages = 0
+        page_nbytes = []
+        layer_map = []
+        lm_meta = {}
+        dec_lay = M.make_layouts(
+            cfg, layers, max(prefill_Cs), max_new, kv_tokens=kv_tokens
+        )
+        reuse = ""
+    else:
+        reuse = str(args.reuse_pages_dir).strip()
+    if not skip_w1 and reuse:
         reuse = os.path.abspath(reuse)
         meta_path = os.path.join(reuse, "metadata.json")
         if not os.path.isfile(meta_path):
@@ -184,7 +439,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"weight_map layers {len(layer_map)} < --layers {layers}"
             )
         layer_map = layer_map[:layers]
-    else:
+    elif not skip_w1:
         print(
             f"[export] pack_text_weights layers={layers} from={quant_dir}", flush=True
         )
@@ -204,37 +459,37 @@ def main(argv: Sequence[str] | None = None) -> int:
     if prefill_chunk > 0 and (prefill_chunk % 64) != 0:
         raise SystemExit(f"--prefill_chunk={prefill_chunk} must be multiple of 64")
 
-    kv_tokens = int(args.kv_tokens)
-    if kv_tokens <= 0:
-        kv_tokens = max(prefill_Cs) + max_new
+    if not skip_w1:
+        dec_lay = M.make_layouts(
+            cfg, layers, max(prefill_Cs), max_new, kv_tokens=kv_tokens
+        )
+        dec_lay.weights = layer_map
+        dec_lay.lm_page = int(lm_meta.get("page", -1))
+        dec_lay.lm_codes_off = int(lm_meta.get("codes_off", 0))
+        dec_lay.lm_nsum_off = int(lm_meta.get("nsum_off", 0))
+        dec_lay.lm_scale_off = int(lm_meta.get("scale_off", 0))
 
-    dec_lay = M.make_layouts(cfg, layers, max(prefill_Cs), max_new, kv_tokens=kv_tokens)
-    dec_lay.weights = layer_map
-    dec_lay.lm_page = int(lm_meta.get("page", -1))
-    dec_lay.lm_codes_off = int(lm_meta.get("codes_off", 0))
-    dec_lay.lm_nsum_off = int(lm_meta.get("nsum_off", 0))
-    dec_lay.lm_scale_off = int(lm_meta.get("scale_off", 0))
-
-    print(
-        f"[export] build_decode_program kv_cap={dec_lay.kv_capacity}",
-        flush=True,
-    )
-    dc = M.build_decode_program(dec_lay)
-    with open(os.path.join(prog_dir, "decode.bin"), "wb") as f:
-        f.write(dc)
-    print(f"[export] decode.bin {len(dc)} B", flush=True)
-
-    programs: list[dict[str, Any]] = [
-        {
-            "id": "decode",
-            "kind": "decode",
-            "path": "programs/decode.bin",
-            "bytes": len(dc),
-            "kv_capacity": dec_lay.kv_capacity,
-            "retain": True,
-            "weights": [f"w{i}" for i in range(n_pages)],
-        }
-    ]
+    if skip_w1:
+        dc = b""
+    else:
+        print(
+            f"[export] build_decode_program kv_cap={dec_lay.kv_capacity}",
+            flush=True,
+        )
+        dc = M.build_decode_program(dec_lay)
+        with open(os.path.join(prog_dir, "decode.bin"), "wb") as f:
+            f.write(dc)
+        print(f"[export] decode.bin {len(dc)} B", flush=True)
+        programs = [
+            _pinall_single_program(
+                id="decode",
+                kind="decode",
+                path="programs/decode.bin",
+                bytes=len(dc),
+                kv_capacity=dec_lay.kv_capacity,
+                weights=[f"w{i}" for i in range(n_pages)],
+            )
+        ]
 
     def _emit_prefill(C: int, *, base: int = 0, run_lm: bool = True) -> None:
         pf_lay = M.make_layouts(cfg, layers, C, max_new, kv_tokens=kv_tokens)
@@ -253,30 +508,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             f.write(pf)
         # Qwen3 layout has no pf_base_pos field; host must not invent base u32.
         programs.append(
-            {
-                "id": f"prefill_c{C}_lm{1 if run_lm else 0}",
-                "kind": "prefill",
-                "path": f"programs/{name}",
-                "bytes": len(pf),
-                "C": C,
-                "base_pos": base,
-                "run_lm_head": run_lm,
-                "runtime_base_pos": False,
-                "pf_base_pos": 0,
-                "pf_token_out": pf_lay.pf_token_out,
-                "pf_in": pf_lay.pf_in,
-                "pf_out": pf_lay.pf_out,
-                "kv_capacity": pf_lay.kv_capacity,
-                "retain": True,
-                "weights": [f"w{i}" for i in range(n_pages)],
-            }
+            _pinall_single_program(
+                id=f"prefill_c{C}_lm{1 if run_lm else 0}",
+                kind="prefill",
+                path=f"programs/{name}",
+                bytes=len(pf),
+                C=C,
+                base_pos=base,
+                run_lm_head=run_lm,
+                runtime_base_pos=False,
+                pf_base_pos=0,
+                pf_token_out=pf_lay.pf_token_out,
+                pf_in=pf_lay.pf_in,
+                pf_out=pf_lay.pf_out,
+                kv_capacity=pf_lay.kv_capacity,
+                weights=[f"w{i}" for i in range(n_pages)],
+            )
         )
         print(f"[export] {name} {len(pf)} B pf_in={pf_lay.pf_in}", flush=True)
 
-    for C in prefill_Cs:
-        _emit_prefill(C, base=0, run_lm=True)
+    if not skip_w1:
+        for C in prefill_Cs:
+            _emit_prefill(C, base=0, run_lm=True)
+        _assert_pinall_single(programs)
 
-    if prefill_chunk > 0:
+    if (not skip_w1) and prefill_chunk > 0:
         # Baked multi-chunk ladder (base multiples of chunk).
         n_bases = max(1, (kv_tokens + prefill_chunk - 1) // prefill_chunk)
         print(
@@ -305,7 +561,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "layout_kind": "qwen3_qk_norm",
         "rule": (
             "Native serving loads these program bytes and weight pages. "
-            "C++ program emit is forbidden on the production path."
+            "C++ program emit is forbidden on the production path. "
+            "1× and 2× are pin-all + single-image RegisterProgram "
+            "(retain=true, resident_window=0, no paged parts)."
         ),
         "sdpa_path": sdpa,
         "weight_layout": lay,
@@ -338,6 +596,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "dc_in": dec_lay.dc_in,
         "embed_bytes": embed_bytes,
         "norms_bytes": len(norms),
+        "weight_schedule": _WEIGHT_SCHEDULE,
+        "program_impl": _PROGRAM_IMPL,
+        "resident_window": 0,
         "programs": programs,
     }
     man["catalog"] = {
@@ -350,7 +611,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "id": p.get("id", p["kind"]),
                 "kind": p["kind"],
                 "path": p["path"],
-                "retain": p.get("retain", True),
+                "retain": True,
+                "resident_window": 0,
+                "weight_schedule": _WEIGHT_SCHEDULE,
+                "program_impl": _PROGRAM_IMPL,
                 "weights": p.get("weights", []),
             }
             for p in programs
@@ -361,7 +625,56 @@ def main(argv: Sequence[str] | None = None) -> int:
         "select_prefill": "pad_to_nearest_C",
         "decode_prog": "decode",
         "eos_token_id": int(cfg.eos_token_id),
+        "weight_schedule": _WEIGHT_SCHEDULE,
+        "program_impl": _PROGRAM_IMPL,
     }
+
+    profiles: dict[str, Any] = {}
+    if 1 in worlds:
+        profiles["1"] = {
+            "device_world": 1,
+            "page_count": n_pages,
+            "page_sizes": page_nbytes,
+            "catalog_pages": man["catalog"]["pages"],
+            "programs": programs,
+        }
+    if 2 in worlds:
+        print("[export] device_world=2 rank-sharded pack + programs…", flush=True)
+        profiles["2"] = _export_world2(
+            pkg,
+            cfg,
+            dest=out,
+            layers=layers,
+            max_new=max_new,
+            prefill_Cs=prefill_Cs,
+            kv_tokens=kv_tokens,
+            weight_layout=lay,
+        )
+    if profiles:
+        man["device_world_default"] = 1 if "1" in profiles else 2
+        man["device_world_profiles"] = profiles
+        if "2" in profiles and "1" not in profiles:
+            # Standalone 2× pack: top-level metadata is the world2 profile.
+            w2 = profiles["2"]
+            man["programs"] = w2["programs"]
+            man["catalog"]["pages"] = w2["catalog_pages"]
+            for key in (
+                "page_count",
+                "page_sizes",
+                "kv_capacity",
+                "dc_pos",
+                "dc_rope",
+                "dc_norms",
+                "dc_in",
+                "dc_hidden_out",
+                "weight_map",
+                "lm_meta",
+                "collective_bytes",
+                "collective_max_slot",
+            ):
+                if key in w2:
+                    man[key] = w2[key]
+            man["device_world"] = 2
     # Host ops: large tied embed stays host-only (no DSP weight map).
     man["host_ops"] = {
         "embed": {
@@ -376,6 +689,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "prefill_chunk_align": 64,
     }
 
+    _assert_pinall_single(man.get("programs") or [])
+    print(
+        f"[export] schedule={_WEIGHT_SCHEDULE} impl={_PROGRAM_IMPL} "
+        f"programs={len(man['programs'])} resident_window=0 (1× and 2×)",
+        flush=True,
+    )
     with open(os.path.join(out, "metadata.json"), "w", encoding="utf-8") as f:
         json.dump(man, f, indent=2)
         f.write("\n")

@@ -717,6 +717,68 @@ class Qwen3Config:
         return self.kv_heads * self.head_dim_pad
 
 
+def tp_geometry(cfg: Qwen3Config, device_world: int = 1) -> dict[str, int]:
+    """Local Q/KV/FFN widths for ``device_world`` ranks.
+
+    World=1 is the published 1×HTP pack: full widths, **no** device
+    collective ops. World=2 column-shards Q/K/V/gate/up and row-shards
+    O/down (own converted WH-I4 pages) and emits two f16 all-reduces per
+    layer (after ``o_proj`` and after ``down``).
+    """
+    world = max(1, int(device_world))
+    if world not in (1, 2):
+        raise ValueError(f"device_world must be 1 or 2, got {world}")
+    if (
+        cfg.heads % world
+        or cfg.kv_heads % world
+        or cfg.intermediate % world
+    ):
+        raise ValueError(
+            f"Qwen3 TP: heads={cfg.heads} kv_heads={cfg.kv_heads} "
+            f"I={cfg.intermediate} not divisible by device_world={world}"
+        )
+    qh = cfg.heads // world
+    kvh = cfg.kv_heads // world
+    i_loc = cfg.intermediate // world
+    return {
+        "world": world,
+        "q_heads": qh,
+        "kv_heads": kvh,
+        "q_width": qh * cfg.head_dim,
+        "kv_width": kvh * cfg.head_dim,
+        "intermediate": i_loc,
+        "q_width_pad": qh * cfg.head_dim_pad,
+        "kv_width_pad": kvh * cfg.head_dim_pad,
+        "intermediate_pad": align_up(i_loc, QUANT_ALIGN),
+    }
+
+
+def _tp_allreduce_f16(b: Any, buf: Any, nbytes: int, *, world: int) -> None:
+    """Inter-HTP SUM of an f16 activation. 1×HTP never emits a collective."""
+    if int(world) <= 1:
+        return
+    if nbytes <= 0:
+        raise ValueError("allreduce nbytes")
+    b.device_collective_all_reduce(
+        buf.resized(nbytes),
+        buf.resized(nbytes),
+        nbytes,
+        visa.DType.F16,
+        visa.CollReduceOp.SUM,
+    )
+
+
+def _assert_collective_policy(b: Any, world: int) -> None:
+    """1× programs must not carry DEVICE_COLLECTIVE; 2× programs must."""
+    has = bool(int(getattr(b, "_caps", 0)) & int(visa.CAP_DEVICE_COLLECTIVE))
+    if int(world) <= 1:
+        if has:
+            raise RuntimeError("1×HTP program must not emit device collective ops")
+        return
+    if not has:
+        raise RuntimeError("2×HTP program is missing device collective ops")
+
+
 # ---------------------------------------------------------------------------
 # Host numerics (pack/embed only — no host argmax)
 # ---------------------------------------------------------------------------
@@ -1098,6 +1160,7 @@ def make_layouts(
     new_tokens: int,
     *,
     kv_tokens: int | None = None,
+    device_world: int = 1,
 ) -> Layout:
     """Build IO + KV layout.
 
@@ -1133,9 +1196,10 @@ def make_layouts(
     kv_cap = ((kv_src + KV_TILE - 1) // KV_TILE) * KV_TILE
     if kv_cap == 0:
         kv_cap = KV_TILE
-    # Native GQA: kv_heads stay at cfg.kv_heads (8 for Qwen3-4B), not expanded.
-    kv_w = cfg.kv_width_pad
-    kv_heads = cfg.kv_heads
+    # Native GQA; world=2 uses this rank's local kv heads.
+    tp = tp_geometry(cfg, device_world)
+    kv_w = int(tp["kv_width_pad"])
+    kv_heads = int(tp["kv_heads"])
     code = kv_cap * kv_w
     scale = kv_cap * kv_heads * 4
     layer_b = 2 * (code + scale)
@@ -1230,6 +1294,8 @@ def pack_text_weights(
     layers: int,
     workers: int = 4,
     layout: str = "wh",
+    device_rank: int = 0,
+    device_world: int = 1,
 ) -> tuple[list[bytes], list[dict[str, tuple[int, int]]], dict[str, int]]:
     """Pack projections into CLI_fast 12-layer pages (WH-I4 or row-major).
 
@@ -1238,16 +1304,24 @@ def pack_text_weights(
       * ``wh`` (default): strip-major WH-I4 for dual-buffer HMX Loop
       * ``wh_dual`` / ``dual``: dual-interleaved WH-I4 for DeepK dual-ACC
 
+    ``device_world=2`` packs **this rank's** converted shard (cannot reuse the
+    1×HTP pages). Column-TP on Q/K/V/gate/up; row-TP on O/down.
+
     Pure+sideband byte size is identical for WH/WH-dual/RM, so ``layer_map``
     offsets match and the same weight page fds can be refilled in place.
     """
     pages: list[bytearray] = [bytearray()]
     layer_map: list[dict[str, tuple[int, int]]] = []
+    tp = tp_geometry(cfg, device_world)
+    world = int(tp["world"])
+    rank = int(device_rank)
+    if rank < 0 or rank >= world:
+        raise ValueError(f"device_rank {rank} out of world {world}")
     H, Hp = cfg.hidden, cfg.hidden_pad
     hd, hdp = cfg.head_dim, cfg.head_dim_pad
-    I, Ip = cfg.intermediate, cfg.intermediate_pad  # noqa: E741
-    qw, qwp = cfg.q_width, cfg.q_width_pad
-    kvp = cfg.kv_width_pad  # native GQA padded width
+    I, Ip = tp["intermediate"], tp["intermediate_pad"]  # noqa: E741
+    qw, qwp = tp["q_width"], tp["q_width_pad"]
+    kvp = tp["kv_width_pad"]
     lay = str(layout).lower()
     use_dual = lay in ("wh_dual", "dual", "dual_interleaved")
     pack_fn = pack_projection_wh_i4_dual if use_dual else pack_projection_wh_i4
@@ -1274,6 +1348,26 @@ def pack_text_weights(
         key = f"model.layers.{layer}.{name[proj]}"
         codes = pkg.int8(key)
         sc = pkg.fp16(key + ".scale").astype(np.float32).reshape(-1)
+        if world > 1:
+            if proj == "q":
+                n0 = rank * (cfg.q_width // world)
+                codes = codes[n0 : n0 + qw]
+                sc = sc[n0 : n0 + qw]
+            elif proj in ("k", "v"):
+                n0 = rank * (cfg.kv_width // world)
+                nloc = cfg.kv_width // world
+                codes = codes[n0 : n0 + nloc]
+                sc = sc[n0 : n0 + nloc]
+            elif proj in ("gate", "up"):
+                n0 = rank * (cfg.intermediate // world)
+                codes = codes[n0 : n0 + I]
+                sc = sc[n0 : n0 + I]
+            elif proj == "o":
+                k0 = rank * (cfg.q_width // world)
+                codes = codes[:, k0 : k0 + qw]
+            elif proj == "down":
+                k0 = rank * (cfg.intermediate // world)
+                codes = codes[:, k0 : k0 + I]
         n, k = shapes_pad[proj]
         if codes.shape != (n, k):
             if codes.shape[0] > n or codes.shape[1] > k:
@@ -1302,7 +1396,8 @@ def pack_text_weights(
         f"I {I}→{Ip} qw {qw}→{qwp} kvh={cfg.kv_heads} kvp={kvp} "
         f"gqa_group={cfg.group} parts={LAYERS_PER_PART}L "
         f"sdpa_scale=1/sqrt({hd}) "
-        f"layout={'wh_dual' if use_dual else 'wh'}",
+        f"layout={'wh_dual' if use_dual else 'wh'} "
+        f"world={world} rank={rank} qh={tp['q_heads']} kvh={tp['kv_heads']} I={I}",
         flush=True,
     )
     # CLI_fast: hard page break every LAYERS_PER_PART (not "fill 896 MiB").
@@ -1985,6 +2080,7 @@ def build_prefill_program(
     profile_io_offset: int = 0,
     trace_off: int = 0,
     trace_cap: int = 0,
+    device_world: int = 1,
 ) -> bytes:
     """Prefill one chunk of real length ``C`` starting at global ``base_pos``.
 
@@ -2011,10 +2107,12 @@ def build_prefill_program(
     if base_pos < 0:
         raise ValueError(f"prefill base_pos must be >= 0, got {base_pos}")
     cfg = m.cfg
+    tp = tp_geometry(cfg, device_world)
     # Padded geometry only — Quant width must be % QUANT_ALIGN.
-    H, hd, qh, I = cfg.hidden_pad, cfg.head_dim_pad, cfg.heads, cfg.intermediate_pad  # noqa: E741
-    kvh = cfg.kv_heads  # native GQA
-    qw, kvw = cfg.q_width_pad, cfg.kv_width_pad
+    H, hd = cfg.hidden_pad, cfg.head_dim_pad
+    qh, I = int(tp["q_heads"]), int(tp["intermediate_pad"])  # noqa: E741
+    kvh = int(tp["kv_heads"])
+    qw, kvw = int(tp["q_width_pad"]), int(tp["kv_width_pad"])
     nl = m.layers
     cap = m.kv_capacity
     if base_pos + C > cap:
@@ -2507,6 +2605,8 @@ def build_prefill_program(
                 )
                 ah_to_rm(proj, proj_ah, H)
             pf_res(resid, resid, proj, C * H)
+            if int(tp["world"]) > 1:
+                _tp_allreduce_f16(b, resid, C * H * 2, world=int(tp["world"]))
             # KV DMA stays in flight across o_proj + entire MLP (below).
 
         with b.frame.scope():
@@ -2666,6 +2766,8 @@ def build_prefill_program(
                 )
                 ah_to_rm(mlp, mlp_ah, H)
                 pf_res(resid, resid, mlp, C * H)
+            if int(tp["world"]) > 1:
+                _tp_allreduce_f16(b, resid, C * H * 2, world=int(tp["world"]))
             # Drain KV DMA after layer compute so handles 10..13 free for next
             # layer / lm_head. Quant cost remains after SDPA; DMA is hidden.
             if kv_export_pending:
@@ -2767,7 +2869,11 @@ def build_prefill_program(
         if int(trace_off) < 0:
             raise ValueError("trace_off must be >= 0")
         b.reserve_trace(int(trace_off), int(trace_cap))
-    b.require_caps(visa.CAP_DMA_ASYNC | visa.CAP_HVX | visa.CAP_HMX)
+    caps = visa.CAP_DMA_ASYNC | visa.CAP_HVX | visa.CAP_HMX
+    if int(tp["world"]) > 1:
+        caps |= visa.CAP_DEVICE_COLLECTIVE
+    b.require_caps(caps)
+    _assert_collective_policy(b, int(tp["world"]))
     b.halt()
     global _LAST_PF_PEAK_STACK
     _LAST_PF_PEAK_STACK = list(b.frame.peak_stack)
@@ -2781,6 +2887,7 @@ def build_decode_program(
     profile_io_offset: int = 0,
     trace_off: int = 0,
     trace_cap: int = 0,
+    device_world: int = 1,
 ) -> bytes:
     """One-token decode program for all layers.
 
@@ -2792,9 +2899,11 @@ def build_decode_program(
     changes prefill linears + dual WH pack).
     """
     cfg = m.cfg
-    H, hd, qh, I = cfg.hidden_pad, cfg.head_dim_pad, cfg.heads, cfg.intermediate_pad  # noqa: E741
-    kvh = cfg.kv_heads  # native GQA (5 for Qwen3); SDPA maps Q→KV via group
-    qw, kvw = cfg.q_width_pad, cfg.kv_width_pad
+    tp = tp_geometry(cfg, device_world)
+    H, hd = cfg.hidden_pad, cfg.head_dim_pad
+    qh, I = int(tp["q_heads"]), int(tp["intermediate_pad"])  # noqa: E741
+    kvh = int(tp["kv_heads"])
+    qw, kvw = int(tp["q_width_pad"]), int(tp["kv_width_pad"])
     nl = m.layers
     b = visa.ProgramBuilder(8 << 20)
     use_tp = _use_decode_tp()
@@ -3171,6 +3280,8 @@ def build_decode_program(
                 )
                 mark(PROF_O_PROJ)
                 ew_res(resid, resid, proj, H)
+                if int(tp["world"]) > 1:
+                    _tp_allreduce_f16(b, resid, H * 2, world=int(tp["world"]))
 
                 mark(PROF_MLP_IN)
                 ew_rms(normed, resid, post_g[i], 1, H)
@@ -3226,6 +3337,8 @@ def build_decode_program(
                 )
                 mark(PROF_MLP_DOWN)
                 ew_res(resid, resid, mlp, H)
+                if int(tp["world"]) > 1:
+                    _tp_allreduce_f16(b, resid, H * 2, world=int(tp["world"]))
 
     if not use_tp and not use_mma:
         raise RuntimeError("Qwen3 Tile-IR requires HMX (REFFT_LINEAR=hmx)")
@@ -3389,6 +3502,8 @@ def build_decode_program(
             )
             mark(PROF_O_PROJ)
             ew_res(resid, resid, proj, H)
+            if int(tp["world"]) > 1:
+                _tp_allreduce_f16(b, resid, H * 2, world=int(tp["world"]))
 
             mark(PROF_MLP_IN)
             ew_rms(normed, resid, post_g[i], 1, H)
@@ -3449,6 +3564,8 @@ def build_decode_program(
             )
             mark(PROF_MLP_DOWN)
             ew_res(resid, resid, mlp, H)
+            if int(tp["world"]) > 1:
+                _tp_allreduce_f16(b, resid, H * 2, world=int(tp["world"]))
 
     mark(PROF_FINAL)
     _require_dsp_lm_meta(m)
@@ -3504,7 +3621,11 @@ def build_decode_program(
         # Same buffer as the counters, read as spans instead of sums: the
         # header's top offset bit says which. See ProgramBuilder.reserve_trace.
         b.reserve_trace(int(trace_off), int(trace_cap))
-    b.require_caps(visa.CAP_DMA_ASYNC | visa.CAP_HVX | visa.CAP_HMX)
+    caps = visa.CAP_DMA_ASYNC | visa.CAP_HVX | visa.CAP_HMX
+    if int(tp["world"]) > 1:
+        caps |= visa.CAP_DEVICE_COLLECTIVE
+    b.require_caps(caps)
+    _assert_collective_policy(b, int(tp["world"]))
     b.halt()
     return b.finish()
 

@@ -13,7 +13,7 @@ hexagon/
   scripts/                    all entry points below
   reports/logs/               cli / perf stdout
   reports/runs/               parsed genie KPIs
-  perf.yaml                   published numbers
+  perf.yaml                   published numbers (1×HTP and 2×HTP are two devices)
   quantization/               optional AIMET recipes
 ```
 
@@ -71,12 +71,23 @@ norms, tokenizer. `--push` copies it to
 `${DEVICE_ROOT}/Qwen3-4B-Instruct-2507-w4.refft`.
 
 ```bash
-scripts/export.sh                         # pack locally
-scripts/export.sh --push                  # pack + scp to the board
-scripts/export.sh --reuse-pages /path/to/page_bins
+scripts/export.sh                         # 1×HTP pack (default)
+scripts/export.sh --worlds 1 --push
+scripts/export.sh --worlds 2 --push        # separate 2×HTP RFTB
+scripts/export.sh --reuse-pages /path/to/page_bins   # 1× pages only
 scripts/export.sh --prefill-Cs 16,32,64,128 --kv-tokens 1024
-scripts/export.sh --quant-dir /path/to/w4a16_pcq_safetensors
-scripts/export.sh --out /tmp/Qwen3-4B-Instruct-2507-w4.refft
+```
+
+1× and 2× are **separate RFTBs**. Do not mix them. Both use **pin-all +
+a single VISA image per program** (`retain=true`, `resident_window=0`,
+no paged `parts`). 1× programs contain **no** device collective ops. 2×
+cannot reuse 1× pages: each rank gets its own WH-I4 shard (`page_i.bin`
++ `page_i_r1.bin`) and two all-reduces per layer (after `o_proj` and
+after `down`).
+
+```bash
+scripts/cli.sh --world-size 1 --prompt "Who are you?"
+scripts/cli.sh --world-size 2 --prompt "Who are you?"
 ```
 
 If `--reuse-pages` is unset, the script reuses `.work/pages` or pulls
@@ -117,9 +128,10 @@ scripts/serve.sh stop
 ## `perf.sh`
 
 Three separate `refft-hexagon cli --model` runs. Writes
-`reports/logs/{prefill_c64,prefill_c128,who_are_you}_<stamp>.log` and
+`reports/logs/{prefill_c64,prefill_c128,who_are_you}_w{1|2}_<stamp>.log` and
 `reports/runs/<stamp>.json` (also `latest.json`). Rebuild `perf.yaml`
-from that JSON.
+from that JSON. 1×HTP and 2×HTP are filed as **two devices** (same
+field layout as `lfm2_5_8b_a1b`, including `system_info`).
 
 | Run | Input | Metric |
 |-----|--------|--------|
@@ -129,6 +141,8 @@ from that JSON.
 
 ```bash
 scripts/perf.sh
+scripts/perf.sh --world-size 1
+scripts/perf.sh --world-size 2
 scripts/perf.sh --ssh-host ubuntu@10.10.0.151
 ```
 

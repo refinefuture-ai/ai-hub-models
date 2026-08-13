@@ -22,6 +22,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --ssh-host) SSH_HOST="$2"; shift 2 ;;
     --port)     SERVE_PORT="$2"; shift 2 ;;
+    -w|--world-size|--world_size) WORLD_SIZE="$2"; shift 2 ;;
     -h|--help)  sed -n '2,14p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
@@ -31,11 +32,14 @@ stop_serve() {
   stop_our_hexagon
 }
 
+apply_world_paths "${WORLD_SIZE:-1}"
+
 start_serve() {
   require_runtime
   require_model
   stop_our_hexagon
-  log "start refft-hexagon serve --model ${DEVICE_MODEL} :${SERVE_PORT}"
+  prep_dual_htp "${WORLD_SIZE}"
+  log "start refft-hexagon serve --model ${DEVICE_MODEL} world=${WORLD_SIZE} :${SERVE_PORT}"
   dev_shell "bash -s" <<EOS
 set -euo pipefail
 STAGE='${DEVICE_ROOT}'
@@ -43,6 +47,7 @@ MODEL='${DEVICE_MODEL}'
 PORT='${SERVE_PORT}'
 PKG_LIB='${PKG_LIB_DIR}'
 SKEL='${SKEL_BASENAME}'
+WORLD='${WORLD_SIZE}'
 mkdir -p "\${STAGE}/logs"
 : > "\${STAGE}/logs/serve.log"
 cd "\${STAGE}"
@@ -53,7 +58,9 @@ nohup env \\
   REFFT_HEXAGON_ARCH_VERSION=73 \\
   REFFT_HEXAGON_MODULE_PATH=/\${SKEL} \\
   REFFT_HEXAGON_TEST_DEVICE_ID=0 \\
-  "\${STAGE}/bin/refft-hexagon" serve --model "\${MODEL}" --port \${PORT} \\
+  REFFT_HEXAGON_PHYSICAL_HTP_COUNT=\${WORLD} \\
+  REFFT_HEXAGON_DEVICE_WORLD=\${WORLD} \\
+  "\${STAGE}/bin/refft-hexagon" serve --model "\${MODEL}" --world_size \${WORLD} --port \${PORT} \\
   >"\${STAGE}/logs/serve.log" 2>&1 < /dev/null &
 echo "started pid=\$!"
 sleep 2

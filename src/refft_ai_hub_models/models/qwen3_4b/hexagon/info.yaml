@@ -4,15 +4,21 @@
 hardware: hexagon
 runtime: refft-hexagon
 status: measured
-headline: Qwen3-4B-Instruct-2507 on Hexagon HTP via refft-hexagon cli --model (single-file RFTB).
+headline: Qwen3-4B-Instruct-2507 on Hexagon HTP via refft-hexagon cli --model (1×HTP and 2×HTP as two devices).
 
 technical_details:
   Execution: >
-    Product path is on-device `refft-hexagon cli|serve --model <file.refft>`.
+    Product path is on-device `refft-hexagon cli|serve --model <file.refft> --world_size {1|2}`.
     scripts/export.sh emits weight pages and prefill/decode programs into one
     RFTB file. `refft-hexagon vm` is debug-only (scripts/debug.sh).
-  TTFT: '[metrics.genie.query.kpis] time_to_first_token_ms'
-  Response Rate: '[metrics.genie.query.kpis] token_generation_rate'
+    In perf.yaml, 1×HTP and 2×HTP are two devices with the same field layout as
+    lfm2_5_8b_a1b / glm46v (not nested under one device).
+  Weight schedule: 'pin-all (retain=true, resident_window=0). Not GLM/LFM paged parts.'
+  Program impl: 'single VISA image per program (full 36L decode / per-C prefill). Same for 1× and 2×.'
+  Single HTP device (world_size=1): 'pin-all + single-image prefill_C{16,32,64,128} + decode'
+  Dual HTP device (world_size=2): 'same pin-all single-image programs; rank-sharded WH-I4 + 2 all-reduces/layer'
+  TTFT: '[metrics.genie.query.kpis] time_to_first_token_ms from "Who are you?"'
+  Response Rate: '[metrics.genie.query.kpis] token_generation_rate from "Who are you?"'
   Build: 'hexagon/ is a uv project; scripts/export.sh writes the RFTB'
 
 supported_platforms:
@@ -44,8 +50,8 @@ blocked_chipsets: []
 runtime:
   name: refft-hexagon
   repository: https://github.com/refinefuture-ai/refft
-  release: 0.6.5.dev672+gbc3f6c0ac
-  release_url: https://github.com/refinefuture-ai/refft/actions/runs/31664968368
+  release: 0.6.5.dev682+g9833e0505
+  release_url: https://github.com/refinefuture-ai/refft/actions/runs/31679317150
   commands:
   - cli
   - serve
@@ -62,6 +68,9 @@ model_package:
   package: Qwen3-4B-Instruct-2507-w4.refft
   precision: w4+fp16 PCQ
   weights: qwen3_4b_instruct_2507_w4a16_pcq_safetensors
+  device_world_profiles: [1, 2]
+  on_device_default_linux: /tmp/refft_hexagon_qwen3_4b/Qwen3-4B-Instruct-2507-w4.refft
+  on_device_2htp_linux: /tmp/refft_hexagon_qwen3_4b/Qwen3-4B-Instruct-2507-w4-2htp.refft
 
 llm_details:
   refft_compatible: true

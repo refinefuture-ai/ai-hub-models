@@ -33,6 +33,7 @@ _BUNDLE_ROOT_GLOBS: Sequence[str] = (
     "page_*.bin",
     "embed_f16.bin",
     "norms_f16.bin",
+    "collective.bin",
     "tokenizer.json",
     "tokenizer_config.json",
     "chat_template.json",
@@ -77,14 +78,24 @@ def collect_clean_relpaths(staging: Path) -> list[str]:
                 if _matches_any(name, _BUNDLE_ROOT_GLOBS):
                     keep.append(rel)
     keep.sort()
-    required = ("serving_manifest.json", "metadata.json", "page_0.bin")
+    required = ("serving_manifest.json", "metadata.json")
     missing = [r for r in required if r not in keep]
     if missing:
         raise RuntimeError(
             f"clean package incomplete, missing {missing}; staging={staging}"
         )
-    if not any(p.startswith("programs/") for p in keep):
-        raise RuntimeError(f"no programs/*.bin under {staging}")
+    has_prog = any(p.startswith("programs/") for p in keep)
+    has_w2 = (
+        "page_0.bin" in keep
+        and "page_0_r1.bin" in keep
+        and "collective.bin" in keep
+        and has_prog
+    )
+    has_w1 = "page_0.bin" in keep and has_prog and not has_w2
+    if has_w1 and "collective.bin" in keep:
+        raise RuntimeError("1×HTP pack must not include collective.bin")
+    if not has_w1 and not has_w2:
+        raise RuntimeError(f"no 1× or 2×HTP weight/program files under {staging}")
     return keep
 
 
@@ -130,6 +141,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--weight_layout", default="wh_dual")
     ap.add_argument("--reuse_pages_dir", default="")
     ap.add_argument("--sdpa", default="flash_hmx")
+    ap.add_argument(
+        "--worlds",
+        default=os.environ.get("WORLDS", "1"),
+        help="exactly one of 1 (1×HTP) or 2 (2×HTP). Do not mix.",
+    )
     ap.add_argument("--skip_export", action="store_true")
     ap.add_argument(
         "--rftb_out",
@@ -183,6 +199,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             str(args.weight_layout),
             "--sdpa",
             str(args.sdpa),
+            "--worlds",
+            str(args.worlds),
         ]
         if args.model_dir:
             export_argv.extend(["--model_dir", str(Path(args.model_dir).resolve())])

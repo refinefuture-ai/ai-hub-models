@@ -14,7 +14,7 @@
 #
 #  Usage:
 #      scripts/install.sh
-#      scripts/install.sh --gh-run 31664968368
+#      scripts/install.sh --gh-run 31679317150
 #      scripts/install.sh --skip-python
 #      scripts/install.sh --skip-runtime
 #      scripts/install.sh --force
