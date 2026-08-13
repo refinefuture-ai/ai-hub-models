@@ -1,0 +1,57 @@
+{
+  "scheme": "aimet_pcq_w4w8",
+  "notes": [
+    "Qwen3-1.7B: AIMET-style W4/W8 PCQ, W4-primary, copied from qwen3_4b 1×HTP.",
+    "Unsloth Dynamic Quant 2.0 protect set: embed W8, first/last layer W8, rest W4-PCQ.",
+    "Sensitivity promote / e2e-KL OFF: would reload the full FP model and can freeze the host.",
+    "AdaScale OFF: STE channel fine-tune regressed PPL on Qwen3."
+  ],
+  "aimet_genailab": {
+    "model_id": "Qwen/Qwen3-1.7B",
+    "source_files": [
+      "qai_hub_models/models/_shared/llm/model.py",
+      "GenAILab/CONFIG.md"
+    ],
+    "precision": {
+      "activations": "int16",
+      "kv_cache": "int8",
+      "embedding": "int16",
+      "lm_head": {"qtype": "int8", "granularity": "PCQ"},
+      "blocks": {"default": {"qtype": "int4", "granularity": "PCQ"}}
+    }
+  },
+  "fast_scales": false,
+  "use_activation_calibration": false,
+  "adascale_lite_enabled": false,
+  "adascale_steps": 0,
+  "activation_dtype": "ufixed16",
+  "quantization": {"zero_point_policy": "centered"},
+  "ufixed4x2": {"scale_granularity": "channel", "zero_point": 8},
+  "ufixed8": {"scale_granularity": "channel", "zero_point": 128},
+  "dynamic": {
+    "enabled": true,
+    "protect_roles_w8": ["embedding", "lm_head", "router_gate"],
+    "protect_roles_dense": ["norm", "bias", "conv_depthwise", "other"],
+    "protect_layer_indices_w8": [0, 27],
+    "sensitivity_promote_enabled": false,
+    "sensitivity_promote_fraction": 0.08,
+    "max_w8_fraction": 0.30,
+    "default_linear_kind": "ufixed4x2"
+  },
+  "algorithms": {
+    "pcq": {"enabled": true, "implementation": "activation_weighted_per_channel"},
+    "dynamic_quant_2_0": {"enabled": true},
+    "spinquant": {"enabled": true, "status": "partial"},
+    "adascale": {
+      "enabled": false,
+      "status": "disabled_quality_regression",
+      "num_iterations": 0
+    }
+  },
+  "calibration": {
+    "file": "data/calibration/wikitext2_valid_prompts_64.txt",
+    "limit": 16,
+    "max_length": 128,
+    "activation_rows_per_tensor": 32
+  }
+}

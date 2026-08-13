@@ -46,6 +46,8 @@ sits under a hardware directory.
 
 | Model | Id | Status |
 |-------|----|--------|
+| [Qwen3-0.6B](src/refft_ai_hub_models/models/qwen3_0_6b/) | `qwen3_0_6b` | Measured on Dragonwing IQ-9075 (QCS9075) — 1×HTP pin-all |
+| [Qwen3-1.7B](src/refft_ai_hub_models/models/qwen3_1_7b/) | `qwen3_1_7b` | Measured on Dragonwing IQ-9075 (QCS9075) — 1×HTP pin-all |
 | [Qwen3-4B-Instruct-2507](src/refft_ai_hub_models/models/qwen3_4b/) | `qwen3_4b` | Measured on Dragonwing IQ-9075 (QCS9075) — **reference** |
 | [LFM2.5-2.6B](src/refft_ai_hub_models/models/lfm2_5_2_6b/) | `lfm2_5_2_6b` | Measured on SM8850 and IQ-9075 — hybrid short-conv + GQA |
 | [LFM2.5-8B-A1B](src/refft_ai_hub_models/models/lfm2_5_8b_a1b/) | `lfm2_5_8b_a1b` | Measured on Dragonwing IQ-9075 (QCS9075) — hybrid MoE, 1×/2×HTP |
