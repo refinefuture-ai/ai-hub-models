@@ -1,0 +1,10 @@
+# Copyright 2026 REFFT authors.
+"""glm46v bias — thin re-export of the shared canonical vision op.
+
+Consolidated in refft.hexagon.ops.bias (built on refft.hexagon.ir vmap/vzip).
+Models consume the one shared op.
+"""
+
+from refft.hexagon.ops import bias as _m  # noqa: F401
+
+globals().update({k: getattr(_m, k) for k in dir(_m) if not k.startswith("__")})

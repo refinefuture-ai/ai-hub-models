@@ -1,0 +1,40 @@
+{
+  "scheme": "aimet_pcq_w4w8",
+  "product_tag": "W4DA16",
+  "notes": [
+    "GLM-4.6V-Flash W4DA16: W4/W8 + PCQ only (AIMET storage).",
+    "Policy aligned with Unsloth Dynamic Quant 2.0 goals:",
+    "  minimize e2e KL(P_fp || P_q) to match the original model under a W8 budget.",
+    "Bit ladder restricted to ufixed4x2 (W4) and ufixed8 (W8) PCQ + dense protect.",
+    "Stage-1 GPU: FP teacher logits + baseline mixed install.",
+    "Stage-2 GPU: per-layer trial promote ranked by e2e KL benefit.",
+    "Stage-3 GPU: pack final assignment; runtime activations stay dynamic FP16.",
+    "NO activation quantization export."
+  ],
+  "model_type": "glm4v",
+  "use_activation_calibration": false,
+  "activation_dtype": "float16",
+  "quantization": {"zero_point_policy": "centered"},
+  "ufixed4x2": {"scale_granularity": "channel", "zero_point": 8},
+  "ufixed8": {"scale_granularity": "channel", "zero_point": 128},
+  "dynamic": {
+    "enabled": true,
+    "protect_roles_w8": ["embedding", "lm_head", "router_gate"],
+    "protect_roles_dense": ["norm", "bias", "conv_depthwise", "other"],
+    "protect_layer_indices_w8": [0, 39],
+    "sensitivity_promote_enabled": true,
+    "sensitivity_metric": "e2e_kl",
+    "sensitivity_promote_fraction": 0.20,
+    "max_w8_fraction": 0.35,
+    "sensitivity_kl_temperature": 1.0,
+    "sensitivity_kl_act_source": "model",
+    "default_linear_kind": "ufixed4x2"
+  },
+  "fast_scales": true,
+  "calibration": {
+    "file": "data/calibration/wikitext2_valid_prompts_64.txt",
+    "limit": 8,
+    "max_length": 128,
+    "activation_rows_per_tensor": 64
+  }
+}
