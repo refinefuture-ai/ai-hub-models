@@ -37,7 +37,7 @@ from qwen3_4b.config import (  # noqa: E402
     Q_HEADS,
     WH_TILE,
 )
-from qwen3_4b.ops.linear import (  # noqa: E402
+from refft.hexagon.ops.linear import (  # noqa: E402
     ah_act_bytes,
     emit_linear_u8i4_mma,
     emit_linear_u8i4_mma_decode,

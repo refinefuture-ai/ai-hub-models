@@ -25,11 +25,10 @@ from qwen3_4b.benches.common import (  # noqa: E402
     connect,
 )
 from qwen3_4b.config import HIDDEN, VOCAB  # noqa: E402
-from qwen3_4b.ops.lm_head import (  # noqa: E402
-    DEFAULT_THREADS,
-    DEFAULT_TILE_ROWS,
-    emit_lm_head_argmax,
-)
+from refft.hexagon.ops import emit_lm_head_argmax  # noqa: E402
+
+DEFAULT_THREADS = 4
+DEFAULT_TILE_ROWS = 1024
 
 from refft import visa  # noqa: E402
 

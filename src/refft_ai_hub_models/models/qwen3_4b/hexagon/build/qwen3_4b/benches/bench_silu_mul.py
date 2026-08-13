@@ -14,9 +14,12 @@ sys.path[:0] = [
     str(_HERE.parent.parent.parent),
 ]
 
-from qwen3_4b.benches.common import connect, time_emit  # noqa: E402
+from qwen3_4b.benches.common import connect, time_op  # noqa: E402
 from qwen3_4b.config import INTERMEDIATE  # noqa: E402
-from qwen3_4b.ops.silu_mul import emit_silu_mul, emit_silu_mul_quant  # noqa: E402
+from refft.hexagon.ops.silu_mul import (  # noqa: E402
+    emit_silu_mul_f16 as emit_silu_mul,
+    emit_silu_mul_quant,
+)
 
 from refft import visa  # noqa: E402
 
@@ -52,9 +55,9 @@ def main():
             b.halt()
             print(f"[smoke] {name}: {len(b.finish())} B")
         return
-    dev = connect(a.host, a.port)
+    dev, ctx = connect(a.host, a.port)
     for name, fn in cases:
-        us = time_emit(dev, fn, iters=a.iters)
+        us = time_op(ctx, fn, iters=a.iters)
         print(f"[bench] {name}: {us:.1f} us")
     dev.close()
 

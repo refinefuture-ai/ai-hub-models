@@ -16,7 +16,7 @@ sys.path[:0] = [
 
 from qwen3_4b.benches.common import connect, time_op  # noqa: E402
 from qwen3_4b.config import HEAD_DIM, KV_HEADS, KV_TILE, Q_HEADS  # noqa: E402
-from qwen3_4b.ops.sdpa import emit_sdpa_decode  # noqa: E402
+from refft.hexagon.ops import SDPA_PATH_FUSED_U8I8, emit_sdpa  # noqa: E402
 
 from refft import visa  # noqa: E402
 
@@ -45,7 +45,7 @@ def main():
             vs = b.frame.alloc_bytes(cap * KV_HEADS * 4, "vs")
             b.load_gpr(14, pos)
             b.load_gpr_f32(3, 1.0 / (HEAD_DIM**0.5))
-            emit_sdpa_decode(
+            emit_sdpa(
                 b,
                 y,
                 q,
@@ -54,12 +54,14 @@ def main():
                 HEAD_DIM,
                 Q_HEADS,
                 KV_HEADS,
+                1,
                 scale_gpr=3,
                 kv_tile=KV_TILE,
                 base_pos_gpr=14,
                 kv_capacity=cap,
                 k_scale=ks,
                 v_scale=vs,
+                path=SDPA_PATH_FUSED_U8I8,
             )
 
         return emit

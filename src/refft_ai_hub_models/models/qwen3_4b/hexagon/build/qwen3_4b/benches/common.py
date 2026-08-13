@@ -26,7 +26,7 @@ from qwen3_4b.config import (  # noqa: E402
     Q_HEADS,
     WH_TILE,
 )
-from qwen3_4b.ops.linear.layout import (  # noqa: E402
+from refft.hexagon.ops.linear.layout import (  # noqa: E402
     epilogue_sideband_bytes,
     wh_pure_bytes,
 )

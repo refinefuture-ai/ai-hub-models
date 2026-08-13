@@ -22,14 +22,12 @@ Python-side **Qwen3-4B** text decoder on VISA, rebuilt to match
 | path | role |
 |------|------|
 | `config.py` | Geometry constants (H=2560, heads=32/8, I=9728, …) |
-| `ops/` | Self-contained VISA-only ops (independent SmolVLM copy) |
-| `modeling.py` | Layout / pack / `build_*_program` / `create_model` / generate |
-| `cli.py` | Inference entry (`python -m models.qwen3.cli`) |
-| `benches/` | Per-op microbenchmarks |
+| `modeling.py` | Layout / pack / `build_*_program` / `create_model` / generate via `refft.hexagon.ops` |
+| `cli.py` | Inference entry (`python -m qwen3_4b.cli`) |
+| `benches/` | Per-op microbenchmarks against `refft.hexagon.ops` |
 
-**Rule:** operators used by modeling live under `models/qwen3/ops/` and depend
-**only on VISA** (`refft.visa`). Do **not** import `visa_ops`, `refft.ops`, or
-`models.smolvlm`.
+**Rule:** modeling and benches emit only through ``refft.hexagon.ops``.
+Do **not** import ``visa_ops``, ``refft.ops``, or ``models.smolvlm``.
 
 ## Inference
 

@@ -36,45 +36,54 @@ from typing import Any
 import numpy as np
 from refft.client import Access, Device, DeviceError, PageRole, ResourceSession
 from refft.hexagon import ir
-
-# WH-I4 weight quant/pack helpers live once in the refft wheel (the pack
-# counterpart to the DeepK/MMA Linear ops that consume this byte layout).
-from refft.hexagon.ops.linear import (  # noqa: F401
-    _dequant_ufixed4x2_numpy,
-    pack_projection_wh_i4,
-    quant_i4_per_channel,
+from refft.hexagon.ops import (
+    GateUpBuilder,
+    KvCacheBuilder,
+    KvQuantBuilder,
+    LinearBuilder,
+    LmHeadBuilder,
+    OpBuilder,
+    QkvBuilder,
+    QuantBuilder,
+    ResidualBuilder,
+    RmsNormBuilder,
+    RopeBuilder,
+    SdpaBuilder,
+    SiluMulBuilder,
+    SDPA_PATH_FLASH_HMX,
+    SDPA_PATH_FLASH_I8,
+    SDPA_PATH_FUSED_U8I8,
+    SOFTMAX_TABLE_ALIGN,
+    SOFTMAX_TABLE_BYTES,
+    emit_lm_head_argmax,
+    emit_lm_head_argmax_vrmpy,
+    emit_quant_u8_ah,
+    emit_residual_add,
+    emit_sdpa,
+    emit_silu_mul_f16,
 )
-
-# Qwen3-local ops (VISA only — never visa_ops / refft.hexagon.ops).
-from qwen3_4b import ops
-from qwen3_4b.ops import (
+from refft.hexagon.ops.linear import (
     HMX_ACC_ROWS,
     MAX_LAUNCH_THREADS,
     LinearChainStep,
+    _dequant_ufixed4x2_numpy,
     ah_act_bytes,
     ah_band_bytes,
     deepk_tail_bytes,
+    emit_linear_gate_up_u8i4,
+    emit_linear_gate_up_u8i4_deepk,
+    emit_linear_qkv_u8i4,
+    emit_linear_qkv_u8i4_deepk,
     emit_linear_u8i4_chain,
+    emit_linear_u8i4_deepk_dualacc,
     emit_linear_u8i4_mma,
-    emit_quant_u8_ah,
-    emit_residual_add,
     fused_ah_out_elems,
+    pack_projection_wh_i4,
+    prefill_linear_deepk_enabled,
+    quant_i4_per_channel,
     shared_slot_half_bytes,
 )
-from qwen3_4b.ops.linear.hmx_u8i4_deepk import (
-    emit_linear_gate_up_u8i4_deepk,
-    emit_linear_qkv_u8i4_deepk,
-    emit_linear_u8i4_deepk_dualacc,
-    prefill_linear_deepk_enabled,
-)
-
-# P1/P2 fused linear contracts (llama.cpp QKV / FFN pair family).
-# Prefill and decode use **separate** Python emits so decode tuning cannot
-# regress the validated prefill schedule (AGENTS: split ownership).
-from qwen3_4b.ops.linear.hmx_u8i4_mma import (
-    emit_linear_gate_up_u8i4,
-    emit_linear_qkv_u8i4,
-)
+from refft.hexagon.ops.silu_mul import SILU_LUT_STAGE_BYTES, emit_silu_mul_quant_ah
 from refft import visa
 
 # ---------------------------------------------------------------------------
@@ -781,7 +790,7 @@ def pack_tile32(src_k32: np.ndarray) -> np.ndarray:
 def quant_i8_per_row(w_vk: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """FP weight [V,K] → int8 codes in [-127,127] + f32 scale[V].
 
-    Layout for :func:`qwen3_4b.ops.emit_lm_head_argmax_vrmpy`: planar i8 codes then
+    Layout for :func:`refft.hexagon.emit_lm_head_argmax_vrmpy`: planar i8 codes then
     f16 scales. Pad K columns should be zero so they do not affect argmax.
     """
     w = np.asarray(w_vk, dtype=np.float32)
@@ -2084,13 +2093,13 @@ def build_prefill_program(
     silu_stage = None
     if use_deepk and silu_lut_enabled():
         silu_tbl = b.frame.alloc_bytes(
-            ops.SOFTMAX_TABLE_BYTES, "silu_lut", align=ops.SOFTMAX_TABLE_ALIGN
+            SOFTMAX_TABLE_BYTES, "silu_lut", align=SOFTMAX_TABLE_ALIGN
         )
         ir.softmax_table_init(b, silu_tbl, kind=1)
         # One staging buffer per HVX rank: the gather writes VTCM, and ranks
         # must not land in each other's.
         silu_stage = [
-            b.frame.alloc_bytes(ops.SILU_LUT_STAGE_BYTES, f"silu_stage_{t}", align=128)
+            b.frame.alloc_bytes(SILU_LUT_STAGE_BYTES, f"silu_stage_{t}", align=128)
             for t in range(MAX_LAUNCH_THREADS)
         ]
 
@@ -2126,11 +2135,11 @@ def build_prefill_program(
     # the whole reason M is a construction parameter: the MMA issues per
     # ceil(M/64) block, so a chunk of 128 is two blocks against decode's one
     # and the two get genuinely different descriptor widths.
-    ob = ops.OpBuilder(b, profile=bool(profile), epi_region=PROF_DEEPK_EPI)
-    pf_rms = ops.RmsNormBuilder(ob, eps=cfg.rms_eps)
-    pf_rope = ops.RopeBuilder(ob)
-    pf_res = ops.ResidualBuilder(ob)
-    pf_kvq = ops.KvQuantBuilder(ob, head_dim=hd)
+    ob = OpBuilder(b, profile=bool(profile), epi_region=PROF_DEEPK_EPI)
+    pf_rms = RmsNormBuilder(ob, eps=cfg.rms_eps)
+    pf_rope = RopeBuilder(ob)
+    pf_res = ResidualBuilder(ob)
+    pf_kvq = KvQuantBuilder(ob, head_dim=hd)
     _pf_lin_cache = {}
 
     def pf_lin(mm: int):
@@ -2139,7 +2148,7 @@ def build_prefill_program(
         because M changes the answer, not just the arithmetic."""
         got = _pf_lin_cache.get(mm)
         if got is None:
-            got = _pf_lin_cache[mm] = ops.LinearBuilder(
+            got = _pf_lin_cache[mm] = LinearBuilder(
                 ob,
                 emit=emit_linear_u8i4_deepk_dualacc,
                 m=mm,
@@ -2149,22 +2158,22 @@ def build_prefill_program(
             )
         return got
 
-    pf_quant = ops.QuantBuilder(ob, linear=pf_lin(HMX_ACC_ROWS), emit=emit_quant_u8_ah)
-    pf_qkv = ops.QkvBuilder(
+    pf_quant = QuantBuilder(ob, linear=pf_lin(HMX_ACC_ROWS), emit=emit_quant_u8_ah)
+    pf_qkv = QkvBuilder(
         ob,
         linear=pf_lin(HMX_ACC_ROWS),
         vtcm_bytes=PREFILL_WEIGHT_VTCM,
         emit=emit_linear_qkv_u8i4_deepk,
     )
-    pf_gu = ops.GateUpBuilder(
+    pf_gu = GateUpBuilder(
         ob,
         linear=pf_lin(HMX_ACC_ROWS),
         vtcm_bytes=PREFILL_WEIGHT_VTCM,
         emit=emit_linear_gate_up_u8i4_deepk,
     )
-    pf_sdpa = ops.SdpaBuilder(
+    pf_sdpa = SdpaBuilder(
         ob,
-        emit=ops.emit_sdpa,
+        emit=emit_sdpa,
         causal=True,
         kernel="flash_hmx",
         vtcm_bytes=PREFILL_WEIGHT_VTCM,
@@ -2175,7 +2184,7 @@ def build_prefill_program(
     # variant= must match emit=: the f16 kernel shards 1.55x and the quant one
     # does not shard at all, so planning one with the other's constants moves
     # prefill by 20.5 Mcyc.
-    pf_silu = ops.SiluMulBuilder(ob, emit=ops.emit_silu_mul_f16, variant="f16")
+    pf_silu = SiluMulBuilder(ob, emit=emit_silu_mul_f16, variant="f16")
 
     def linear_deepk_rm(out_rm_f16, ah_u8, sc, k, n, proj, i, m=None, resume: int = 0):
         """Native DeepK dual-ACC: u8 AH act → f16 RM out.
@@ -2425,7 +2434,7 @@ def build_prefill_program(
                     kv_heads=kvh,
                     scale_gpr=3,
                     kv_tile=0,
-                    path=ops.SDPA_PATH_FLASH_HMX,
+                    path=SDPA_PATH_FLASH_HMX,
                 )
                 # Export for decode; DMA flies under o_proj/mlp.
                 mark(PROF_KV_EXPORT)
@@ -2462,7 +2471,7 @@ def build_prefill_program(
                     k_scale=visa.io_ref(1, ks, cap * kvh * 4),
                     v_scale=visa.io_ref(1, vs, cap * kvh * 4),
                     hmx_config=hmx_cfg,
-                    path=ops.SDPA_PATH_FLASH_I8,
+                    path=SDPA_PATH_FLASH_I8,
                 )
 
             mark(PROF_O_PROJ)
@@ -2639,7 +2648,7 @@ def build_prefill_program(
                     hmx_config=hmx_cfg,
                 )
                 mark(PROF_MLP_SILU)
-                ops.emit_silu_mul_quant_ah(
+                emit_silu_mul_quant_ah(
                     b,
                     h_u8,
                     gate_ah.resized(fused_ah_out_elems(C, I) * 2),
@@ -2705,7 +2714,7 @@ def build_prefill_program(
         )
         if use_f32_lm:
             # f32·i8 matches host golden argmax (no act u8 quant).
-            ops.emit_lm_head_argmax(
+            emit_lm_head_argmax(
                 b,
                 40,
                 last,
@@ -2722,7 +2731,7 @@ def build_prefill_program(
                 dma=(10, 11, 12, 13),
             )
         else:
-            ops.emit_lm_head_argmax_vrmpy(
+            emit_lm_head_argmax_vrmpy(
                 b,
                 40,
                 last,
@@ -2804,18 +2813,18 @@ def build_decode_program(
     # in the DeepK arena, which profile region is open, and how many HVX ranks
     # a shape justifies. ob.b IS this ProgramBuilder, so anything not migrated
     # keeps working untouched.
-    ob = ops.OpBuilder(b, profile=bool(profile), epi_region=PROF_DEEPK_EPI)
+    ob = OpBuilder(b, profile=bool(profile), epi_region=PROF_DEEPK_EPI)
 
     # Each operator's builder owns its own solver -- rope counts element pairs,
     # kv_quant counts head rows, residual counts streamed bytes -- so the rank
     # choice comes from the operator rather than from a shared threshold that
     # fits none of them.
-    ew_rope = ops.RopeBuilder(ob)
-    ew_kvq = ops.KvQuantBuilder(ob, head_dim=hd)
-    ew_res = ops.ResidualBuilder(ob)
-    ew_rms = ops.RmsNormBuilder(ob, eps=cfg.rms_eps)
-    ew_silu = ops.SiluMulBuilder(ob)
-    kv_wb = ops.KvCacheBuilder(
+    ew_rope = RopeBuilder(ob)
+    ew_kvq = KvQuantBuilder(ob, head_dim=hd)
+    ew_res = ResidualBuilder(ob)
+    ew_rms = RmsNormBuilder(ob, eps=cfg.rms_eps)
+    ew_silu = SiluMulBuilder(ob)
+    kv_wb = KvCacheBuilder(
         ob, kv_heads=kvh, head_dim=hd, writeback_flags=visa.FLAG_DMA_VIA_ENGINE
     )
 
@@ -2825,7 +2834,7 @@ def build_decode_program(
     # groups (Q is 64 strips, K and V 16 each) and gate/up twice over equal
     # ones, so they solve separately and reach different widths.
     def _dk_lin(region: int):
-        return ops.LinearBuilder(
+        return LinearBuilder(
             ob,
             emit=emit_linear_u8i4_deepk_dualacc,
             m=1,
@@ -2844,22 +2853,22 @@ def build_decode_program(
     dk_lin = _dk_lin(PROF_DEEPK_WALL)  # kept: the aggregate, unchanged
     dk_lin_o = _dk_lin(PROF_ENG_O)
     dk_lin_dn = _dk_lin(PROF_ENG_DOWN)
-    dk_qkv = ops.QkvBuilder(
+    dk_qkv = QkvBuilder(
         ob,
         linear=_dk_lin(PROF_ENG_QKV),
         vtcm_bytes=DECODE_WEIGHT_VTCM,
         emit=emit_linear_qkv_u8i4_deepk,
     )
-    dk_gu = ops.GateUpBuilder(
+    dk_gu = GateUpBuilder(
         ob,
         linear=_dk_lin(PROF_ENG_GU),
         vtcm_bytes=DECODE_WEIGHT_VTCM,
         emit=emit_linear_gate_up_u8i4_deepk,
     )
-    ew_quant = ops.QuantBuilder(ob, linear=dk_lin, emit=emit_quant_u8_ah)
-    sdpa_b = ops.SdpaBuilder(
+    ew_quant = QuantBuilder(ob, linear=dk_lin, emit=emit_quant_u8_ah)
+    sdpa_b = SdpaBuilder(
         ob,
-        emit=ops.emit_sdpa,
+        emit=emit_sdpa,
         causal=True,
         kernel="fused_u8i8",
         vtcm_bytes=DECODE_WEIGHT_VTCM,
@@ -2891,11 +2900,11 @@ def build_decode_program(
     dc_silu_stage = None
     if silu_lut_enabled():
         dc_silu_tbl = b.frame.alloc_bytes(
-            ops.SOFTMAX_TABLE_BYTES, "dc_silu_lut", align=ops.SOFTMAX_TABLE_ALIGN
+            SOFTMAX_TABLE_BYTES, "dc_silu_lut", align=SOFTMAX_TABLE_ALIGN
         )
         ir.softmax_table_init(b, dc_silu_tbl, kind=1)
         dc_silu_stage = b.frame.alloc_bytes(
-            ops.SILU_LUT_STAGE_BYTES, "dc_silu_stage", align=128
+            SILU_LUT_STAGE_BYTES, "dc_silu_stage", align=128
         )
     in_g = [norms.slice(i * per, H * 2) for i in range(nl)]
     post_g = [norms.slice(i * per + H * 2, H * 2) for i in range(nl)]
@@ -3142,7 +3151,7 @@ def build_decode_program(
                     k_scale=visa.io_ref(1, ks, cap * kvh * 4),
                     v_scale=visa.io_ref(1, vs, cap * kvh * 4),
                     hmx_config=hmx_cfg,
-                    path=ops.SDPA_PATH_FUSED_U8I8,
+                    path=SDPA_PATH_FUSED_U8I8,
                 )
 
                 mark(PROF_O_PROJ)
@@ -3363,7 +3372,7 @@ def build_decode_program(
                 k_scale=visa.io_ref(1, ks, cap * kvh * 4),
                 v_scale=visa.io_ref(1, vs, cap * kvh * 4),
                 hmx_config=hmx_cfg,
-                path=ops.SDPA_PATH_FUSED_U8I8,
+                path=SDPA_PATH_FUSED_U8I8,
             )
             mark(PROF_O_PROJ)
             mark(PROF_O_QUANT)
@@ -3451,9 +3460,9 @@ def build_decode_program(
     # GPRs 40..49 free of POS/TP/SdpaRegs; DMA 10/11 freed after layer loop.
     mark(PROF_LMHEAD)
     tok = b.frame.alloc_bytes(4, "lm_tok")
-    lm_head = ops.LmHeadBuilder(
+    lm_head = LmHeadBuilder(
         ob,
-        emit=ops.emit_lm_head_argmax_vrmpy,
+        emit=emit_lm_head_argmax_vrmpy,
         tp_threads=min(
             4, int(os.environ.get("REFFT_LMHEAD_TP_THREADS", str(LM_HEAD_TP_THREADS)))
         ),
@@ -4221,16 +4230,15 @@ class Qwen3VisaModel:
         )
 
         # ---- Server-scheduled path ----
-        # The server owns the run loop and times it on the AP with a steady
-        # clock. Driving it from here instead measured the client: the 16 MiB
-        # IO page round-trip put ~160ms of socket time inside "TTFT", which is
-        # bench infrastructure, not the model. Python's job is to build the
-        # programs and stage the pages; it should not be in the timing path.
-        #
-        # Multi-chunk prefill still runs below -- the server takes a single
-        # prefill program -- and so does host-embed decode, which needs an
-        # embed page the pin-all weight set has no VA left for.
-        if len(chunks) == 1 and self._pf_prog is not None:
+        # Opt-in only. This vm package rejects CMD_GENERATE (bad frame magic)
+        # and drops the TCP session. The default path below runs prefill then
+        # decode via prog_run on the SAME weight_ids (retain=True pin-all).
+        if (
+            os.environ.get("REFFT_SERVER_GENERATE", "").strip().lower()
+            not in ("", "0", "false", "off", "no")
+            and len(chunks) == 1
+            and self._pf_prog is not None
+        ):
             base, n = chunks[0]
             pf_lay = getattr(self, "_pf_chunk_layout", self.layout)
             io = pack_prefill_io(self.pkg, pf_lay, resid, base_pos=base)

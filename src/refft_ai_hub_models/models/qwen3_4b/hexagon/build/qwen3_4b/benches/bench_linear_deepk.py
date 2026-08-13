@@ -53,16 +53,14 @@ from qwen3_4b.modeling import (  # noqa: E402
     pack_projection_wh_i4,
     pack_projection_wh_i4_dual,
 )
-from qwen3_4b.ops.linear import (  # noqa: E402
+from refft.hexagon.ops.linear import (  # noqa: E402
     ah_act_bytes,
+    emit_linear_u8i4_deepk_dualacc,
     emit_linear_u8i4_mma,
     fused_ah_out_elems,
+    pack_planar_to_ah_host,
     wh_pure_bytes,
 )
-from qwen3_4b.ops.linear.hmx_u8i4_deepk import (  # noqa: E402
-    emit_linear_u8i4_deepk_dualacc,
-)
-from qwen3_4b.ops.linear.pack import pack_planar_to_ah_host  # noqa: E402
 from refft.visa import weight_ref  # noqa: E402
 
 from refft import visa  # noqa: E402

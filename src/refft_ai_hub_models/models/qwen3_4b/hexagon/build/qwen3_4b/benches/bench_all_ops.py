@@ -46,20 +46,23 @@ from qwen3_4b.config import (  # noqa: E402
     Q_HEADS,
     VOCAB,
 )
-from qwen3_4b.ops import (  # noqa: E402
-    ah_act_bytes,
-    emit_linear_decode,
-    emit_linear_prefill,
+from refft.hexagon.ops import (  # noqa: E402
+    SDPA_PATH_FUSED_U8I8,
     emit_lm_head_argmax,
-    emit_pack_act_to_ah,
-    emit_quant_u8_per_token,
     emit_residual_add,
     emit_rmsnorm,
     emit_rmsnorm_heads,
     emit_rope,
-    emit_sdpa_decode,
-    emit_silu_mul_quant,
+    emit_sdpa,
 )
+from refft.hexagon.ops.silu_mul import emit_silu_mul_quant  # noqa: E402
+from refft.hexagon.ops.linear import (  # noqa: E402
+    ah_act_bytes,
+    emit_linear_u8i4_mma as emit_linear_prefill,
+    emit_linear_u8i4_tp as emit_linear_decode,
+    emit_pack_act_to_ah,
+)
+from refft.hexagon.ops.quant import emit_quant_u8_per_token  # noqa: E402
 
 from refft import visa  # noqa: E402
 
@@ -256,7 +259,7 @@ def main():
                 vs = sc(b, cap * KV_HEADS * 4, "vs")
                 b.load_gpr(14, pos)
                 b.load_gpr_f32(3, 1.0 / (HEAD_DIM**0.5))
-                emit_sdpa_decode(
+                emit_sdpa(
                     b,
                     y,
                     q,
@@ -265,12 +268,14 @@ def main():
                     HEAD_DIM,
                     Q_HEADS,
                     KV_HEADS,
+                    1,
                     3,
                     KV_TILE,
-                    14,
-                    cap,
-                    ks,
-                    vs,
+                    base_pos_gpr=14,
+                    kv_capacity=cap,
+                    k_scale=ks,
+                    v_scale=vs,
+                    path=SDPA_PATH_FUSED_U8I8,
                 )
 
             return e
@@ -326,12 +331,8 @@ def main():
     if not a.skip_lmhead:
         print("\n=== lm_head (multi-proxy fit; default thr/tile) ===", flush=True)
         # Full vocab ~390MB — measure 2k/4k/8k and fit a+b*V.
-        from qwen3_4b.ops.lm_head import (
-            DEFAULT_THREADS as LM_THR,
-        )
-        from qwen3_4b.ops.lm_head import (
-            DEFAULT_TILE_ROWS as LM_TILE,
-        )
+        LM_THR = 4
+        LM_TILE = 1024
 
         proxies = (2048, 4096, 8192)
         pts = []

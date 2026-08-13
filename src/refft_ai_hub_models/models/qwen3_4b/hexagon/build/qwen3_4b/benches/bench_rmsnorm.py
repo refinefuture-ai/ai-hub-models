@@ -14,7 +14,7 @@ sys.path[:0] = [
     str(_HERE.parent.parent.parent),
 ]
 
-from qwen3_4b.benches.common import connect, time_emit  # noqa: E402
+from qwen3_4b.benches.common import connect, time_op  # noqa: E402
 from qwen3_4b.config import (  # noqa: E402
     HEAD_DIM,
     HIDDEN,
@@ -22,7 +22,7 @@ from qwen3_4b.config import (  # noqa: E402
     Q_HEADS,
     RMS_EPS,
 )
-from qwen3_4b.ops.rmsnorm import emit_rmsnorm, emit_rmsnorm_heads  # noqa: E402
+from refft.hexagon.ops import emit_rmsnorm, emit_rmsnorm_heads  # noqa: E402
 
 from refft import visa  # noqa: E402
 
@@ -50,9 +50,9 @@ def main():
             b.halt()
             print(f"[smoke] {name}: {len(b.finish())} B")
         return
-    dev = connect(a.host, a.port)
+    dev, ctx = connect(a.host, a.port)
     for name, fn in cases:
-        us = time_emit(dev, fn, iters=a.iters)
+        us = time_op(ctx, fn, iters=a.iters)
         print(f"[bench] {name}: {us:.1f} us (best of {a.iters})")
     dev.close()
 
