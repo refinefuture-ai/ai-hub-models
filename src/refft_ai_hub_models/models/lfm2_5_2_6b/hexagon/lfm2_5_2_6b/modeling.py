@@ -2101,13 +2101,14 @@ def silu_lut_enabled() -> bool:
 
 
 def _use_decode_tp() -> bool:
-    """Decode m=1: N-sharded HVX only when REFFT_LINEAR=tp (opt-in A/B).
+    """Decode m=1 always uses DeepK dual-acc (HMX), never HVX-TP.
 
-    Default is HMX MMA (large-N principle). TP remains available via env.
+    The N-sharded HVX-TP GEMV was slower than DeepK on every decode shape
+    (refft #22) and is the sole caller of broadcast_act_u32 (refft #23, ~7.66 ms
+    glue). Production already defaulted to DeepK; this removes the
+    REFFT_LINEAR=tp decode opt-in so the slower path (and its broadcast
+    materialisation) can no longer be selected.
     """
-    mode = _linear_mode()
-    if mode in ("tp", "hvx_tp", "async"):
-        return True
     return False
 
 
