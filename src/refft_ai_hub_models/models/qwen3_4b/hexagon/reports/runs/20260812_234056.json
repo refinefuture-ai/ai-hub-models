@@ -1,0 +1,62 @@
+{
+  "source": "refft-hexagon cli --model",
+  "model": "/tmp/refft_hexagon_qwen3_4b/Qwen3-4B-Instruct-2507-w4-2htp.refft",
+  "date_utc": "2026-08-13T06:41:18Z",
+  "runtime_release": "0.6.5.dev672+gbc3f6c0ac",
+  "runtime_run": "https://github.com/refinefuture-ai/refft/actions/runs/31664968368",
+  "device_world": 2,
+  "prefill": {
+    "c64": {
+      "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/prefill_c64_w2_20260812_234056.log",
+      "metrics": {},
+      "prompt_tokens": null,
+      "prefill_tok_s": null,
+      "ttft_ms": null,
+      "tps": null,
+      "decode_ms": null,
+      "new_tokens": null,
+      "tpot_ms": null
+    },
+    "c128": {
+      "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/prefill_c128_w2_20260812_234056.log",
+      "metrics": {},
+      "prompt_tokens": null,
+      "prefill_tok_s": null,
+      "ttft_ms": null,
+      "tps": null,
+      "decode_ms": null,
+      "new_tokens": null,
+      "tpot_ms": null
+    }
+  },
+  "who_are_you": {
+    "prompt": "Who are you?",
+    "max_new_tokens": 12,
+    "ignore_eos": true,
+    "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/who_are_you_w2_20260812_234056.log",
+    "metrics": {},
+    "prompt_tokens": null,
+    "prefill_tok_s": null,
+    "ttft_ms": null,
+    "tps": null,
+    "decode_ms": null,
+    "new_tokens": null,
+    "tpot_ms": null,
+    "selected_c": 16,
+    "raw_prompt_tokens": 12,
+    "pad_id": 151643,
+    "just_filled": false
+  },
+  "ttft_ms": null,
+  "tps": null,
+  "tpot_ms": null,
+  "prefill_tok_s_c64": null,
+  "prefill_tok_s_c128": null,
+  "ok": false,
+  "errors": [
+    "C=64 not just-filled: tokens=None selected=None just_filled=None",
+    "C=128 not just-filled: tokens=None selected=None just_filled=None",
+    "Who are you? missing TTFT or TPS",
+    "Who are you? new_tokens=None want 12"
+  ]
+}

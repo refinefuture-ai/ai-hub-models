@@ -1,0 +1,145 @@
+{
+  "source": "refft-hexagon cli --model",
+  "model": "/tmp/refft_hexagon_qwen3_4b/Qwen3-4B-Instruct-2507-w4.refft",
+  "date_utc": "2026-08-13T08:06:01Z",
+  "runtime_release": "0.6.5.dev682+g9833e0505",
+  "runtime_run": "https://github.com/refinefuture-ai/refft/actions/runs/31679317150",
+  "device_world": 1,
+  "prefill": {
+    "c64": {
+      "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/prefill_c64_w1_20260813_010542.log",
+      "metrics": {},
+      "prompt_tokens": null,
+      "prefill_tok_s": null,
+      "ttft_ms": null,
+      "tps": null,
+      "decode_ms": null,
+      "new_tokens": null,
+      "tpot_ms": null
+    },
+    "c128": {
+      "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/prefill_c128_w1_20260813_010542.log",
+      "metrics": {
+        "vllm": {
+          "completed": 1,
+          "timing_source": "runner"
+        },
+        "vllm.tokens": {
+          "total_input_tokens": 128,
+          "total_output_tokens": 1
+        },
+        "vllm.latency": {
+          "mean_ttft_ms": 319.1,
+          "mean_tpot_ms": 0.0,
+          "mean_itl_ms": 0.0,
+          "mean_e2el_ms": 319.11
+        },
+        "vllm.throughput": {
+          "request_throughput": 3.13,
+          "output_throughput": 3.13,
+          "total_token_throughput": 404.25,
+          "decode_tps_from_tpot": 0.0
+        },
+        "runner": {
+          "prefill_ms": 319.1,
+          "decode_ms": 0.01,
+          "total_generate_ms": 319.11
+        },
+        "genie.create": {
+          "event": "GenieDialog_create",
+          "init_time_ms": 3093.0
+        },
+        "genie.query": {
+          "event": "GenieDialog_query",
+          "duration_ms": 319.11
+        },
+        "genie.query.kpis": {
+          "num_prompt_tokens": 128,
+          "prompt_processing_rate": 401.12,
+          "time_to_first_token_ms": 319.1,
+          "num_generated_tokens": 1,
+          "token_generation_rate": 0.0,
+          "token_generation_time_ms": 0.0
+        }
+      },
+      "prompt_tokens": 128,
+      "prefill_tok_s": 401.12,
+      "ttft_ms": 319.1,
+      "tps": 0.0,
+      "decode_ms": 0.0,
+      "new_tokens": 1,
+      "tpot_ms": 0.0,
+      "selected_c": 128,
+      "just_filled": true
+    }
+  },
+  "who_are_you": {
+    "prompt": "Who are you?",
+    "max_new_tokens": 12,
+    "ignore_eos": true,
+    "log": "/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/qwen3_4b/hexagon/reports/logs/who_are_you_w1_20260813_010542.log",
+    "metrics": {
+      "vllm": {
+        "completed": 1,
+        "timing_source": "runner"
+      },
+      "vllm.tokens": {
+        "total_input_tokens": 12,
+        "total_output_tokens": 12
+      },
+      "vllm.latency": {
+        "mean_ttft_ms": 126.79,
+        "mean_tpot_ms": 49.09,
+        "mean_itl_ms": 49.09,
+        "mean_e2el_ms": 666.76
+      },
+      "vllm.throughput": {
+        "request_throughput": 1.5,
+        "output_throughput": 18.0,
+        "total_token_throughput": 36.0,
+        "decode_tps_from_tpot": 20.37
+      },
+      "runner": {
+        "prefill_ms": 126.79,
+        "decode_ms": 539.96,
+        "total_generate_ms": 666.76
+      },
+      "genie.create": {
+        "event": "GenieDialog_create",
+        "init_time_ms": 3087.47
+      },
+      "genie.query": {
+        "event": "GenieDialog_query",
+        "duration_ms": 666.76
+      },
+      "genie.query.kpis": {
+        "num_prompt_tokens": 12,
+        "prompt_processing_rate": 94.64,
+        "time_to_first_token_ms": 126.79,
+        "num_generated_tokens": 12,
+        "token_generation_rate": 20.37,
+        "token_generation_time_ms": 539.96
+      }
+    },
+    "prompt_tokens": 12,
+    "prefill_tok_s": 94.64,
+    "ttft_ms": 126.79,
+    "tps": 20.37,
+    "decode_ms": 539.96,
+    "new_tokens": 12,
+    "tpot_ms": 49.09,
+    "selected_c": 16,
+    "raw_prompt_tokens": 12,
+    "pad_id": 151643,
+    "just_filled": false
+  },
+  "ttft_ms": 126.79,
+  "tps": 20.37,
+  "tpot_ms": 49.09,
+  "prefill_tok_s_c64": null,
+  "prefill_tok_s_c128": 401.12,
+  "ok": false,
+  "errors": [
+    "C=64 not just-filled: tokens=None selected=None just_filled=None"
+  ]
+}
