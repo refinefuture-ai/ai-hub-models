@@ -6,6 +6,15 @@ How to onboard a new model into `refft-ai-hub-models`.
 to be copied. Product path is `refft-hexagon cli|serve --model` with a
 single-file RFTB. `refft-hexagon vm` is debug only.
 
+For a full walk-through of a real port (quantize → debug generate →
+RFTB → official three-run report → Hugging Face), see the worked
+examples:
+
+* [ADAPTING_QWEN3_4B.md](ADAPTING_QWEN3_4B.md) — dense GQA reference,
+  including 1×HTP / 2×HTP as two devices
+* [ADAPTING_LFM2_5_2_6B.md](ADAPTING_LFM2_5_2_6B.md) — hybrid
+  short-conv port that copied `qwen3_4b/hexagon`, plus a second board
+
 Throughout, `<id>` is the new model's directory name (lowercase, underscores:
 `qwen3_4b`, `lfm2_5_8b_a1b`).
 

@@ -11,9 +11,13 @@ programs into one `.refft` file; `cli` / `serve` / `perf` run
 
 The reference implementation is
 [`qwen3_4b/hexagon`](src/refft_ai_hub_models/models/qwen3_4b/hexagon/).
-The short onboard contract is [`docs/ADDING_A_MODEL.md`](docs/ADDING_A_MODEL.md);
-a full worked example (LFM2.5-2.6B, including quantization and reports)
-is [`docs/ADAPTING_LFM2_5_2_6B.md`](docs/ADAPTING_LFM2_5_2_6B.md).
+The short onboard contract is [`docs/ADDING_A_MODEL.md`](docs/ADDING_A_MODEL.md).
+Worked examples (quantize → debug → RFTB → official reports → Hugging Face):
+
+* [`docs/ADAPTING_QWEN3_4B.md`](docs/ADAPTING_QWEN3_4B.md) — dense GQA
+  reference, including 1×HTP / 2×HTP
+* [`docs/ADAPTING_LFM2_5_2_6B.md`](docs/ADAPTING_LFM2_5_2_6B.md) —
+  hybrid short-conv port that copied this package
 
 ## Layout
 
