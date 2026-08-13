@@ -46,9 +46,7 @@ def _measure(host, port, v, tile, thr, cw, iters=4):
     b.profile_mark(visa.PROF_COMPUTE)
     h = b.frame.alloc_bytes(k * 2, "h")
     try:
-        emit_lm_head_argmax(
-            b, 40, h, k, 0, 0, v * k, v, tile_rows=tile, threads=thr, compute_threads=cw
-        )
+        emit_lm_head_argmax(b, 40, h, k, 0, 0, v * k, v, tile)
     except Exception as e:
         print(f"  build fail: {e}")
         try:
@@ -97,7 +95,7 @@ def main():
     a = ap.parse_args()
 
     if a.smoke:
-        b = visa.ProgramBuilder(4 << 20)
+        b = visa.ProgramBuilder(8 << 20)
         h = b.frame.alloc_bytes(HIDDEN * 2, "h")
         emit_lm_head_argmax(
             b,
@@ -106,10 +104,9 @@ def main():
             HIDDEN,
             0,
             0,
-            1024 * HIDDEN,
-            1024,
-            DEFAULT_TILE_ROWS,
-            DEFAULT_THREADS,
+            128 * HIDDEN,
+            128,
+            128,
         )
         b.halt()
         print(

@@ -36,9 +36,10 @@ def main():
             kvw = KV_HEADS * HEAD_DIM
             q = b.frame.alloc_bytes(qw * 2, "q")
             y = b.frame.alloc_bytes(qw * 2, "y")
-            # Fake cache planes in scratch (capacity * width).
-            kc = b.frame.alloc_bytes(cap * kvw, "kc")
-            vc = b.frame.alloc_bytes(cap * kvw, "vc")
+            # fused_u8i8 maps one layer pack: K_u8 | K_sc | V_u8 | V_sc
+            layer_bytes = (2 * cap * kvw) + (2 * cap * KV_HEADS * 4)
+            kv_pack = b.frame.alloc_bytes(layer_bytes, "kv")
+            # Non-empty scale refs set kv_int8 so fused_u8i8 is selected.
             ks = b.frame.alloc_bytes(cap * KV_HEADS * 4, "ks")
             vs = b.frame.alloc_bytes(cap * KV_HEADS * 4, "vs")
             b.load_gpr(14, pos)
@@ -47,8 +48,8 @@ def main():
                 b,
                 y,
                 q,
-                kc,
-                vc,
+                kv_pack,
+                kv_pack,
                 HEAD_DIM,
                 Q_HEADS,
                 KV_HEADS,

@@ -43,6 +43,7 @@ from qwen3_4b.config import (  # noqa: E402
     KV_TILE,
     LAYERS,
     Q_HEADS,
+    RMS_EPS,
     VOCAB,
 )
 from refft.hexagon.ops import (  # noqa: E402
@@ -129,8 +130,8 @@ def main():
             sc(b, HIDDEN * 2, "y"),
             sc(b, HIDDEN * 2, "x"),
             sc(b, HIDDEN * 2, "g"),
-            1,
             HIDDEN,
+            RMS_EPS,
         ),
     )
     measure(
@@ -142,6 +143,7 @@ def main():
             1,
             Q_HEADS,
             HEAD_DIM,
+            RMS_EPS,
         ),
     )
     measure(
@@ -153,6 +155,7 @@ def main():
             1,
             KV_HEADS,
             HEAD_DIM,
+            RMS_EPS,
         ),
     )
     measure(
@@ -252,8 +255,8 @@ def main():
                 kvw = KV_HEADS * HEAD_DIM
                 q = sc(b, qw * 2, "q")
                 y = sc(b, qw * 2, "y")
-                kc = sc(b, cap * kvw, "kc")
-                vc = sc(b, cap * kvw, "vc")
+                layer_bytes = (2 * cap * kvw) + (2 * cap * KV_HEADS * 4)
+                kv_pack = sc(b, layer_bytes, "kv")
                 ks = sc(b, cap * KV_HEADS * 4, "ks")
                 vs = sc(b, cap * KV_HEADS * 4, "vs")
                 b.load_gpr(14, pos)
@@ -262,8 +265,8 @@ def main():
                     b,
                     y,
                     q,
-                    kc,
-                    vc,
+                    kv_pack,
+                    kv_pack,
                     HEAD_DIM,
                     Q_HEADS,
                     KV_HEADS,
@@ -289,7 +292,7 @@ def main():
                 def e(b):
                     out = sc(b, n * 2, "out")
                     act = sc(b, k + 4, "act")
-                    emit_linear_decode(b, out, act, k, n, 0, 0, threads=thr)
+                    emit_linear_decode(b, out, act, 1, k, n, 0, 0, threads=thr)
 
                 return e
 
@@ -301,12 +304,17 @@ def main():
             def make_pf(m=m, k=k, n=n):
                 def e(b):
                     out = sc(b, m * n * 2, "out")
-                    act = sc(b, m * k + m * 4, "act")
+                    ah = b.frame.alloc_bytes(
+                        ah_act_bytes(m, k), "ah", align=visa.HMX_AH_KTILE_BYTES
+                    )
+                    act_scale = sc(b, m * 4, "sc")
                     cfg = b.frame.alloc_bytes(
                         visa.HMX_CONFIG_BYTES, "hmx", align=visa.HMX_AH_KTILE_BYTES
                     )
                     b.hmx_setup(cfg)
-                    emit_linear_prefill(b, out, act, m, k, n, 0, 0, hmx_config=cfg)
+                    emit_linear_prefill(
+                        b, out, ah, act_scale, m, k, n, 0, 0, hmx_config=cfg
+                    )
 
                 return e
 
@@ -363,8 +371,7 @@ def main():
                         0,
                         v * HIDDEN,
                         v,
-                        tile_rows=LM_TILE,
-                        threads=LM_THR,
+                        LM_TILE,
                     )
 
                 return e

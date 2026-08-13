@@ -59,7 +59,12 @@ def _case_hidden(b, rows):
     x = b.frame.alloc_bytes(rows * HIDDEN * 2, "x")
     y = b.frame.alloc_bytes(rows * HIDDEN * 2, "y")
     g = b.frame.alloc_bytes(HIDDEN * 2, "g")
-    emit_rmsnorm(b, y, x, g, rows, HIDDEN, RMS_EPS)
+    if rows == 1:
+        emit_rmsnorm(b, y, x, g, HIDDEN, RMS_EPS)
+    else:
+        from refft.hexagon.ops.rmsnorm import emit_rmsnorm_loop
+
+        emit_rmsnorm_loop(b, y, x, g, rows, HIDDEN, RMS_EPS)
 
 
 def _case_heads(b, heads):

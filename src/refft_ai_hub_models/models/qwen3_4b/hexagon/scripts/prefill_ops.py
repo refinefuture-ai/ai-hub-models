@@ -215,8 +215,12 @@ def case_sdpa_flash(m: int):
 
 
 def catalog(m: int) -> list[tuple[str, Callable, bytes | None]]:
-    o_w = _dummy_wh(H, QW)  # o_proj: k=QW n=H
-    q_w = _dummy_wh(QW, H)  # q: k=H n=QW
+    # LinearBuilder n,k = out_cols, in_cols. Dummy WH is pack(n, k).
+    q_w = _dummy_wh(QW, H)
+    kv_w = _dummy_wh(KVW, H)
+    o_w = _dummy_wh(H, QW)
+    gate_w = _dummy_wh(I, H)
+    down_w = _dummy_wh(H, I)
     return [
         ("rmsnorm_H2560", case_rmsnorm(m), None),
         ("rmsnorm_q_heads", case_rmsnorm_heads(m, QH), None),
@@ -226,8 +230,13 @@ def catalog(m: int) -> list[tuple[str, Callable, bytes | None]]:
         ("rope_k", case_rope(m, KVH), None),
         ("quant_ah_H2560", case_quant(m), None),
         ("silu_mul_I9728", case_silu(m), None),
-        ("linear_deepk_o", case_linear(m, QW, H), o_w),
         ("linear_deepk_q", case_linear(m, H, QW), q_w),
+        ("linear_deepk_k", case_linear(m, H, KVW), kv_w),
+        ("linear_deepk_v", case_linear(m, H, KVW), kv_w),
+        ("linear_deepk_o", case_linear(m, QW, H), o_w),
+        ("linear_deepk_gate", case_linear(m, H, I), gate_w),
+        ("linear_deepk_up", case_linear(m, H, I), gate_w),
+        ("linear_deepk_down", case_linear(m, I, H), down_w),
         ("sdpa_flash_fp16", case_sdpa_flash(m), None),
     ]
 

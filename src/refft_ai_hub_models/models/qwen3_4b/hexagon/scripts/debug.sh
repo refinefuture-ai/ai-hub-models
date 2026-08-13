@@ -48,7 +48,9 @@ PKG_LIB='${PKG_LIB_DIR}'
 PORT='${VM_PORT}'
 [[ -x "\${STAGE}/bin/refft-hexagon" ]] || exit 2
 chmod 755 "\${STAGE}/bin/refft-hexagon" "\${STAGE}/lib/librefft_hexagon_v73.so"
-cp -f "\${STAGE}/lib/librefft_hexagon_v73.so" "\${STAGE}/lib/\${SKEL}"
+if [[ "\${STAGE}/lib/librefft_hexagon_v73.so" != "\${STAGE}/lib/\${SKEL}" ]]; then
+  cp -f "\${STAGE}/lib/librefft_hexagon_v73.so" "\${STAGE}/lib/\${SKEL}"
+fi
 for dest in /\${SKEL} /usr/lib/rfsa/adsp/\${SKEL} /usr/lib/dsp/cdsp/\${SKEL}; do
   ddir=\$(dirname "\$dest")
   if [[ "\$dest" == /\${SKEL} || -d "\$ddir" ]]; then
