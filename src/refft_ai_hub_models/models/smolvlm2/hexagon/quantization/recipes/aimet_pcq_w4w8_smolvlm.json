@@ -1,0 +1,47 @@
+{
+  "scheme": "aimet_pcq_w4w8",
+  "notes": [
+    "SmolVLM2-500M: AIMET-style W4/W8 + PCQ (per-channel scale/zero_point).",
+    "Text Llama decoder: embed/lm_head → W8; first/last layer → W8; default linears → W4 when K%256==0.",
+    "hidden=960 is not a multiple of 256: refft-quantize auto-demotes those linears to W8-PCQ.",
+    "Vision tower norms/biases stay dense; vision Linear and connector use W4/W8 PCQ when shape allows.",
+    "Not GGUF/GGML: encodings live in refft_quantization_metadata.json + *.scale tensors."
+  ],
+  "model_type": "smolvlm",
+  "use_activation_calibration": false,
+  "activation_dtype": "ufixed16",
+  "quantization": {
+    "zero_point_policy": "centered"
+  },
+  "ufixed4x2": {
+    "scale_granularity": "channel",
+    "zero_point": 8
+  },
+  "ufixed8": {
+    "scale_granularity": "channel",
+    "zero_point": 128
+  },
+  "dynamic": {
+    "enabled": true,
+    "protect_roles_w8": ["embedding", "lm_head", "router_gate"],
+    "protect_roles_dense": ["norm", "bias", "conv_depthwise", "other"],
+    "protect_layer_indices_w8": [0, 31],
+    "sensitivity_promote_enabled": false,
+    "sensitivity_promote_fraction": 0.08,
+    "max_w8_fraction": 0.35,
+    "default_linear_kind": "ufixed4x2"
+  },
+  "fast_scales": true,
+  "algorithms": {
+    "pcq": {"enabled": true},
+    "dynamic_quant_2_0": {"enabled": true},
+    "adascale": {"enabled": false}
+  },
+  "calibration": {
+    "dataset": "wikitext",
+    "file": "data/calibration/wikitext2_valid_prompts_64.txt",
+    "limit": 0,
+    "max_length": 128,
+    "activation_rows_per_tensor": 64
+  }
+}

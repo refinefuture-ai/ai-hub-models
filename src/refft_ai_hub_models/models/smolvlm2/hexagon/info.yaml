@@ -1,78 +1,72 @@
 # Hardware package: Qualcomm Hexagon NPU via refft-hexagon.
 # Model introduction: ../spec.yaml
-# Measured numbers: ./perf.yaml
+# Measured numbers: ./perf.yaml (from reports/runs/ + scripts/perf_sm8850.sh / perf_iq9075.sh)
 hardware: hexagon
 runtime: refft-hexagon
-status: verified
-headline: SmolVLM2 on Qualcomm Hexagon HTP (refft-hexagon serving pack).
+status: measured
+headline: SmolVLM2-500M-Video-Instruct on Hexagon HTP via refft-hexagon cli --model (single-file RFTB).
 
 technical_details:
-  Optimal prefill chunk: 'C=64 is the fastest prefill program on this bundle (measured peak, see perf.yaml `best.text_prefill`). The published bundle exports its multi-chunk ladder at 128, which is the slowest program measured; see `known_issues` in perf.yaml.'
-  Execution: HMX dual-buffer WH-I4 MMA linear, flash_hmx prefill SDPA, fused fp16 + int8-KV decode SDPA, DSP lm_head with on-device argmax, DSP-resident vision encoder and connector
-  Use: Send a prompt with `refft-hexagon cli`, or serve the OpenAI-compatible endpoint with `refft-hexagon serve` and post to /v1/chat/completions.
-  TTFT: Time To First Token. For text it grows with prompt length across the prefill ladder. For an image prompt it is dominated by the one-off vision encode of each tile, which is included in the reported figure.
-  Response Rate: Steady-state token generation rate after the first token, measured with the KV cache growing inside the 4096-token capacity.
-  Minimum refft.cpp release required: v2026.07.26.00
+  Execution: >
+    Product path is on-device `refft-hexagon cli|serve --model <file.refft>`.
+    scripts/export_sm8850.sh / export_iq9075.sh emit weight pages and
+    prefill/decode/vision programs into one RFTB file. `refft-hexagon vm`
+    is debug-only (scripts/debug_sm8850.sh / debug_iq9075.sh).
+  TTFT: '[metrics.genie.query.kpis] time_to_first_token_ms from chat-wrapped "Who are you?"'
+  Response Rate: '[metrics.genie.query.kpis] token_generation_rate from chat-wrapped "Who are you?"'
+  Build: 'hexagon/ is a uv project; scripts/export_*.sh write the RFTB'
 
 supported_platforms:
 - runtime: refft-hexagon
   os: Android
   arch: aarch64
   hexagon_arch: v81
-  package: refft-hexagon_android-aarch64-v81.tar.xz
+  package: refft-hexagon-*-android-aarch64-v81.tar.xz
   status: verified
-  notes: Reference platform. Verified end-to-end on Snapdragon 8 Elite Gen 5 (SM8850); see perf.yaml.
-- runtime: refft-hexagon
-  os: Windows
-  arch: arm64
-  hexagon_arch: v81
-  package: refft-hexagon_windows-arm64-v81.zip
-  status: package-available
-  notes: Same v81 serving bundle and CLI surface. Not measured here; no perf.yaml entry is published for it.
+  tested_on: Snapdragon 8 Elite Gen 5 (SM8850, PLK110)
 - runtime: refft-hexagon
   os: Linux
   arch: arm64
   hexagon_arch: v73
-  package: refft-hexagon_ubuntu-arm64-v73.tar.xz or host-built refft-hexagon
+  package: refft-hexagon-*-ubuntu-aarch64-v73.tar.xz
   status: verified
-  tested_on: Dragonwing IQ-9075 EVK (QCS9075, 10.10.0.213, Hexagon v73)
-  notes: >
-    Re-measured 2026-08-06 with single-file RFTB
-    (SmolVLM2-500M-Video-Instruct-w4.packed.refft) and a fixed refft-hexagon
-    that loads directory or RFTB bundles. Prefer packed RFTB on Linux.
-    Text prefill/decode verified; multi-chunk right-pad ladder and vision DSP
-    encoder need further skel/runtime bring-up on this board (see perf.yaml
-    known_issues / skipped prompts). Device layout used for the sweep:
-    /var/refft_smolvlm2/{bin,lib,packed.refft,vision_test_512.ppm}.
+  tested_on: Dragonwing IQ-9075 (QCS9075)
+- runtime: refft-hexagon
+  os: Windows
+  arch: arm64
+  hexagon_arch: v81
+  package: refft-hexagon-*-windows-arm64-v81.zip
+  status: package-available
 
 supported_chipsets:
-- qualcomm-snapdragon-8-elite-gen5
+- qualcomm-sm8850
 - qualcomm-qcs9075
 
 blocked_chipsets: []
 
 runtime:
   name: refft-hexagon
-  repository: https://github.com/refinefuture-ai/refft.cpp
-  release: v2026.07.26.00
-  release_url: https://github.com/refinefuture-ai/refft.cpp/releases/tag/v2026.07.26.00
+  repository: https://github.com/refinefuture-ai/refft
+  release: 0.6.5.dev672+gbc3f6c0ac
+  release_url: https://github.com/refinefuture-ai/refft/actions/runs/31664968368
   commands:
   - cli
   - serve
-  - bench
+  - vm
   - version
   - help
-  install: scripts/install.sh
-  api: OpenAI-compatible (/v1/chat/completions) when run with `serve`
+  api: refft-hexagon cli|serve --model <file.refft> (vm is debug-only)
 
 model_package:
   format: refft.hexagon.serving.v1
-  model: smolvlm
+  model: smolvlm2
   generation_kind: conditional
   identity: python_visa_modeling_only
-  repository: https://huggingface.co/refinefuture-ai/SmolVLM2-500M-Video-Instruct-REFFT
   package: SmolVLM2-500M-Video-Instruct-w4.refft
-  precision: w4+fp16
+  precision: w4+fp16 PCQ
+  weights: SmolVLM2-500M-Video-Instruct.refft_aimet_pcq_w4w8
+  on_device_default_android: /data/local/tmp/refft_hexagon_smolvlm2/SmolVLM2-500M-Video-Instruct-w4.refft
+  on_device_default_linux: /tmp/refft_hexagon_smolvlm2/SmolVLM2-500M-Video-Instruct-w4.refft
 
 llm_details:
   refft_compatible: true

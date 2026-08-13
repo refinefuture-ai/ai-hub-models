@@ -1,0 +1,28 @@
+{
+  "scheme": "aimet_pcq_w4w8",
+  "notes": [
+    "SmolVLM2 weight-only PCQ: NO activation calibration / NO act quant.",
+    "Scales from weight abs-max (AIMET min_max). K%256 demotion → W8 still applies.",
+    "Vision2Seq models cannot use CausalLM act-hook calib; weight-only is the default."
+  ],
+  "model_type": "smolvlm",
+  "use_activation_calibration": false,
+  "activation_dtype": "ufixed16",
+  "quantization": {"zero_point_policy": "centered"},
+  "ufixed4x2": {"scale_granularity": "channel", "zero_point": 8},
+  "ufixed8": {"scale_granularity": "channel", "zero_point": 128},
+  "dynamic": {
+    "enabled": true,
+    "protect_roles_w8": ["embedding", "lm_head", "router_gate"],
+    "protect_roles_dense": ["norm", "bias", "conv_depthwise", "other"],
+    "protect_layer_indices_w8": [0, 31],
+    "sensitivity_promote_enabled": false,
+    "default_linear_kind": "ufixed4x2"
+  },
+  "fast_scales": true,
+  "calibration": {
+    "file": "data/calibration/wikitext2_valid_prompts_64.txt",
+    "limit": 0,
+    "max_length": 128
+  }
+}

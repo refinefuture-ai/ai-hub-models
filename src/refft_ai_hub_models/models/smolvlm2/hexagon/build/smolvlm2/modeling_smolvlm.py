@@ -41,7 +41,7 @@ from typing import Any
 import numpy as np
 from refft.client import Access, Device, DeviceError, PageRole, ResourceSession
 
-# SmolVLM-local ops (VISA only — never visa_ops / refft.hexagon.ops).
+# Emit through refft.hexagon.ops; smolvlm2.ops re-exports the wheel.
 from smolvlm2 import ops
 from smolvlm2.ops import (
     HMX_ACC_ROWS,

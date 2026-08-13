@@ -1,77 +1,85 @@
 #!/usr/bin/env python3
-"""Encode a prompt to the exact token ids the runtime would see.
+"""Encode prompts for refft-hexagon cli --token_ids.
 
-Used to pin a benchmark prompt to an exact prefill length. Passing the ids with
-``--prompt_token_ids`` bypasses the tokenizer and the chat template on device,
-so the prompt lands on a prefill program with zero left-padding and every
-prefill token is real work.
+Chat wrap matches SmolVLM2 / product cli::
 
-Applies the bundle's own ``chat_template.json`` wrapping
-(``<|im_start|>User: ... <end_of_utterance>\\nAssistant:``) and encodes with the
-bundle's ``tokenizer.json``, so the result matches what ``--prompt`` produces.
+    <|im_start|>User: {text}<end_of_utterance>\\nAssistant:
 
-Requires ``tokenizers`` (``pip install tokenizers``). Only needed to regenerate
-the ids already checked into ``prompts/text_prompts.json``; the harness itself
-has no such dependency.
-
-Usage::
-
-    python3 scripts/make_token_ids.py --bundle .work/SmolVLM2-...-w4.refft \\
-        --prompt "Answer in one sentence ..." --target-length 64
+``--target-length N`` returns exactly N real tokens so a prefill program
+of size N is just-filled.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
+import os
 import sys
 from pathlib import Path
 
 
-def render(text: str) -> str:
-    """Chat-template wrapping for a single user turn with a generation prompt."""
+def chat_wrap(text: str) -> str:
     return f"<|im_start|>User: {text}<end_of_utterance>\nAssistant:"
 
 
+def load_tokenizer(path: Path):
+    from tokenizers import Tokenizer
+
+    return Tokenizer.from_file(str(path))
+
+
+def encode(tk, text: str, *, chat: bool) -> list[int]:
+    src = chat_wrap(text) if chat else text
+    return list(tk.encode(src).ids)
+
+
+def exact_length(tk, n: int, seed: str) -> list[int]:
+    body = seed
+    filler = (
+        " Describe the architecture, training data, safety policy, and typical "
+        "use cases in complete sentences with concrete examples."
+    )
+    ids = encode(tk, body, chat=True)
+    while len(ids) < n:
+        body += filler
+        ids = encode(tk, body, chat=True)
+    return ids[:n]
+
+
 def main(argv: list[str] | None = None) -> int:
-    root = Path(__file__).resolve().parent.parent
+    default_tok = os.environ.get(
+        "TOKENIZER_DIR",
+        os.environ.get(
+            "QUANT_DIR",
+            str(Path(__file__).resolve().parents[1] / ".work" / "tokenizer"),
+        ),
+    )
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--bundle", type=Path, required=True,
-                    help="serving bundle directory containing tokenizer.json")
-    ap.add_argument("--prompt", required=True)
-    ap.add_argument("--target-length", type=int,
-                    help="fail unless the encoding is exactly this many tokens")
-    ap.add_argument("--raw", action="store_true",
-                    help="encode the prompt verbatim, without chat-template wrapping")
-    ap.add_argument("--json", action="store_true", help="emit a JSON array")
+    ap.add_argument("--tokenizer", default="", help="tokenizer.json or its parent dir")
+    ap.add_argument("--bundle", type=Path, default=None, help="legacy alias for --tokenizer")
+    ap.add_argument("--prompt", default="Who are you?")
+    ap.add_argument("--target-length", type=int, default=0)
+    ap.add_argument("--raw", action="store_true")
     args = ap.parse_args(argv)
 
-    try:
-        from tokenizers import Tokenizer  # noqa: PLC0415
-    except ImportError:
-        print("error: this script needs `pip install tokenizers`", file=sys.stderr)
+    tok_arg = Path(args.tokenizer) if args.tokenizer else (args.bundle or Path(default_tok))
+    tok_path = tok_arg if tok_arg.is_file() else tok_arg / "tokenizer.json"
+    if not tok_path.is_file():
+        print(f"error: tokenizer missing: {tok_path}", file=sys.stderr)
         return 2
 
-    tokenizer_path = args.bundle / "tokenizer.json"
-    if not tokenizer_path.is_file():
-        print(f"error: no tokenizer.json under {args.bundle}", file=sys.stderr)
-        return 2
+    tk = load_tokenizer(tok_path)
+    if args.target_length > 0:
+        ids = exact_length(tk, args.target_length, args.prompt)
+        if len(ids) != args.target_length:
+            print(f"error: got {len(ids)} wanted {args.target_length}", file=sys.stderr)
+            return 1
+    else:
+        ids = encode(tk, args.prompt, chat=not args.raw)
 
-    tk = Tokenizer.from_file(str(tokenizer_path))
-    text = args.prompt if args.raw else render(args.prompt)
-    ids = tk.encode(text, add_special_tokens=False).ids
-
-    if args.target_length is not None and len(ids) != args.target_length:
-        print(f"error: encoded to {len(ids)} tokens, wanted exactly "
-              f"{args.target_length}; adjust the prompt wording", file=sys.stderr)
-        print(json.dumps(ids), file=sys.stderr)
-        return 1
-
-    print(json.dumps(ids) if args.json else ",".join(str(i) for i in ids))
-    print(f"# {len(ids)} tokens", file=sys.stderr)
-    _ = root
+    print(",".join(str(i) for i in ids))
+    print(f"# n={len(ids)}", file=sys.stderr)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

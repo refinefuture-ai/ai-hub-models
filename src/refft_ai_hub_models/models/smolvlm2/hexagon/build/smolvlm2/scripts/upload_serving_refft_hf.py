@@ -19,7 +19,7 @@ Example::
   # Single-file RFTB (replaces remote directory of the same name if present)
   python -m smolvlm2.scripts.upload_serving_refft_hf \\
     --package .tmp/smolvlm_scheme_v1.refft \\
-    --path_in_repo SmolVLM2-500M-Video-Instruct-w4.refft \\
+    --path_in_repo SmolVLM2-500M-Video-Instruct-w4-1xHTP.refft \\
     --repo_id refinefuture-ai/SmolVLM2-500M-Video-Instruct-REFFT \\
     --replace_path
 

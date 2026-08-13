@@ -11,6 +11,9 @@ programs into one `.refft` file; `cli` / `serve` / `perf` run
 
 The reference implementation is
 [`qwen3_4b/hexagon`](src/refft_ai_hub_models/models/qwen3_4b/hexagon/).
+The short onboard contract is [`docs/ADDING_A_MODEL.md`](docs/ADDING_A_MODEL.md);
+a full worked example (LFM2.5-2.6B, including quantization and reports)
+is [`docs/ADAPTING_LFM2_5_2_6B.md`](docs/ADAPTING_LFM2_5_2_6B.md).
 
 ## Layout
 
@@ -40,9 +43,9 @@ sits under a hardware directory.
 | Model | Id | Status |
 |-------|----|--------|
 | [Qwen3-4B-Instruct-2507](src/refft_ai_hub_models/models/qwen3_4b/) | `qwen3_4b` | Measured on Dragonwing IQ-9075 (QCS9075) — **reference** |
-| [LFM2.5-2.6B](src/refft_ai_hub_models/models/lfm2_5_2_6b/) | `lfm2_5_2_6b` | Measured on Snapdragon 8 Elite Gen 5 (SM8850) — hybrid short-conv + GQA |
+| [LFM2.5-2.6B](src/refft_ai_hub_models/models/lfm2_5_2_6b/) | `lfm2_5_2_6b` | Measured on SM8850 and IQ-9075 — hybrid short-conv + GQA |
 | [LFM2.5-8B-A1B](src/refft_ai_hub_models/models/lfm2_5_8b_a1b/) | `lfm2_5_8b_a1b` | Measured on Dragonwing IQ-9075 (QCS9075) — hybrid MoE, 1×/2×HTP |
-| [SmolVLM2-500M-Video-Instruct](src/refft_ai_hub_models/models/smolvlm2/) | `smolvlm2` | Measured on Snapdragon 8 Elite Gen 5 (SM8850) |
+| [SmolVLM2-500M-Video-Instruct](src/refft_ai_hub_models/models/smolvlm2/) | `smolvlm2` | Measured on SM8850 and IQ-9075 — vision+text, pin-all RFTB |
 
 ## Quick start
 

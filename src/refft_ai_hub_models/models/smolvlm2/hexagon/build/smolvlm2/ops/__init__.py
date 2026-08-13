@@ -1,9 +1,9 @@
 # Copyright 2026 REFFT authors.
-"""SmolVLM VISA operators — self-contained, **no** ``visa_ops`` / ``refft.hexagon.ops``.
+"""SmolVLM operators.
 
-All program composition for the text decoder lives here and is built only on
-:mod:`refft.visa` (ProgramBuilder / ISA). Prefer these symbols from modeling
-and benches; never import ``visa_ops`` from SmolVLM code.
+Prefer :mod:`refft.hexagon.ops` (the wheel). Local modules remain as
+shims for symbols the wheel does not yet export (dump, some linear
+variants). Do not add new local emitters.
 
 Ops
 ---
