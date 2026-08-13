@@ -1,0 +1,54 @@
+# Model introduction (hardware-agnostic).
+# Hardware packaging lives under <hardware>/info.yaml; numbers under <hardware>/perf.yaml.
+name: Qwen3-4B-Instruct-2507
+id: qwen3_4b
+status: measured
+headline: Qwen3-4B-Instruct-2507 dense decoder language model for on-device text generation.
+domain: Generative AI
+description: >
+  Qwen3-4B-Instruct-2507 is Alibaba's 36-layer dense decoder (GQA attention,
+  SwiGLU FFN). This AI Hub entry ships a refft-hexagon serving pack
+  (`Qwen3-4B-Instruct-2507-w4.refft`) with native single-file RFTB programs for
+  the generic Visa LM path (`refft-hexagon cli | serve`).
+use_case: Text-to-Text
+tags:
+- llm
+- generative-ai
+- quantized
+- qwen
+- qwen3
+applicable_scenarios:
+- On-device Assistant
+- Chat / Instruction Following
+related_models: []
+form_factors:
+- Compute
+- IoT
+- Phone
+has_static_banner: false
+has_animated_banner: false
+dataset: []
+
+architecture:
+  Parameters: ~4B (36 layers, dense)
+  Text hidden size: '2560'
+  Attention: 'GQA 32 query heads / 8 KV heads, head_dim=128'
+  FFN: 'SwiGLU, intermediate 9728'
+  Vocabulary: '151936'
+  Context length: 'kv_capacity configurable in the serving pack'
+  Quantization (published pack): 'AIMET-style W4/W8 PCQ (W4DA16 product path)'
+
+license_type: apache-2.0
+research_paper: ""
+research_paper_title: Qwen3-4B-Instruct-2507
+source_repo: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+license: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+model_type_llm: true
+llm_details:
+  call_to_action: View Readme
+  vision_compatible: false
+
+hardwares:
+- id: hexagon
+  runtime: refft-hexagon
+  path: hexagon/

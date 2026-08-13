@@ -1,0 +1,67 @@
+# Hardware package: Qualcomm Hexagon NPU via refft-hexagon.
+# Model introduction: ../spec.yaml
+# Measured numbers: ./perf.yaml
+hardware: hexagon
+runtime: refft-hexagon
+status: measured
+headline: Qwen3-4B-Instruct-2507 on Hexagon HTP via a refft-hexagon single-file RFTB serving pack.
+
+technical_details:
+  Execution: >
+    Product path is refft-hexagon cli --model Qwen3-4B-Instruct-2507-w4.refft.
+    The pack ships prebuilt native programs (prefill C ladder + lm_only + decode)
+    under the generic Visa LM contract; AI Hub numbers come from refft-hexagon only.
+  TTFT: 'Includes embed/pack + the selected prefill program(s)'
+  Response Rate: 'decode_tps_from_tpot / token_generation_rate from [metrics.*]'
+  Build: 'hexagon/build/ (pip install -e .) drives quantize -> pack -> export *.refft'
+
+supported_platforms:
+- runtime: refft-hexagon
+  os: Linux
+  arch: arm64
+  hexagon_arch: v73
+  package: refft-hexagon_ubuntu-arm64-v73.tar.xz or host product binary
+  status: verified
+  tested_on: Dragonwing IQ-9075 EVK (QCS9075, 10.10.0.151)
+- runtime: refft-hexagon
+  os: Android
+  arch: aarch64
+  hexagon_arch: v81
+  package: refft-hexagon_android-aarch64-v81.tar.xz
+  status: package-available
+- runtime: refft-hexagon
+  os: Windows
+  arch: arm64
+  hexagon_arch: v81
+  package: refft-hexagon_windows-arm64-v81.zip
+  status: package-available
+
+supported_chipsets:
+- qualcomm-qcs9075
+
+blocked_chipsets: []
+
+runtime:
+  name: refft-hexagon
+  repository: https://github.com/refinefuture-ai/refft.cpp
+  release: product-local-or-v0.6.9+
+  release_url: https://github.com/refinefuture-ai/refft.cpp/releases
+  commands:
+  - cli
+  - serve
+  - version
+  - help
+  api: OpenAI-compatible (/v1/chat/completions) when run with `serve`
+
+model_package:
+  format: refft.hexagon.serving.v1
+  model: qwen3_4b
+  generation_kind: causal
+  identity: python_visa_modeling_only
+  package: Qwen3-4B-Instruct-2507-w4.refft
+  precision: w4+fp16
+  on_device_default_linux: /tmp/Qwen3-4B-Instruct-2507-w4.refft
+
+llm_details:
+  refft_compatible: true
+  vision_compatible: false
