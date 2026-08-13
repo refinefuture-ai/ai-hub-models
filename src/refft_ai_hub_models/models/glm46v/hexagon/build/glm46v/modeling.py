@@ -961,56 +961,10 @@ def pack_lm_head_int8(pkg: SafeTensorsRepo, cfg: Glm46vConfig) -> bytes:
     return codes.tobytes() + bytes(side)
 
 
-def pack_projection_wh_i4(
-    codes_nk: np.ndarray, scale_f32: np.ndarray, *, dual_interleaved: bool = False
-) -> bytes:
-    """Vectorized WH-I4 pack: pure tiles | sums i32[N] | wscale f32[N].
-
-    * ``dual_interleaved=False`` (default): column-strip major
-      ``[ct][kt][tile]`` for dual-buffer Loop / strip HMX.
-    * ``dual_interleaved=True``: DeepK dual-ACC layout — for each N-pair and
-      each K-tile: ``tile(n0,kt) || tile(n1,kt)``. Pure byte size is identical
-      (N%64==0 required). Matches C++ ``wh_i4::PackDualInterleavedNK``.
-    """
-    n, k = int(codes_nk.shape[0]), int(codes_nk.shape[1])
-    if n % WH_TILE or k % WH_TILE:
-        raise ValueError(f"projection {n}x{k} not multiple of 32")
-    if dual_interleaved and (n % (2 * WH_TILE)):
-        raise ValueError(f"dual-interleaved WH needs N%64==0, got N={n}")
-    pure = (n // WH_TILE) * (k // WH_TILE) * WH_TILE_BYTES
-    out = np.empty(pure + n * 4 + n * 4, dtype=np.uint8)
-    n_tiles, k_tiles = n // WH_TILE, k // WH_TILE
-    codes = np.asarray(codes_nk, dtype=np.int8)
-    # tiles[ct, kt, lk, lc] = codes[ct*32+lc, kt*32+lk]  == block.T
-    tiles = (
-        codes.reshape(n_tiles, WH_TILE, k_tiles, WH_TILE)
-        .transpose(0, 2, 3, 1)  # [ct, kt, lk, lc]
-        .astype(np.uint8, copy=False)
-        & np.uint8(0x0F)
-    )
-    # 4×4 subblocks of 8×8: kb/cb step 8 → index 0..3
-    # packed[ct,kt,ib,jb,lc,lk4] = lo[lk4,lc] | (hi[lk4,lc]<<4)
-    # lo = tiles[..., kb:kb+4, cb:cb+8]; hi = tiles[..., kb+4:kb+8, cb:cb+8]
-    sub = tiles.reshape(n_tiles, k_tiles, 4, 8, 4, 8)  # kb8, lk8, cb8, lc8
-    # axes: ct, kt, ib, lk_in_8, jb, lc_in_8
-    lo = sub[:, :, :, 0:4, :, :]
-    hi = sub[:, :, :, 4:8, :, :]
-    packed = (lo | (hi << 4)).transpose(0, 1, 2, 4, 5, 3)  # lc-major then lk
-    strip = packed.reshape(n_tiles, k_tiles, WH_TILE_BYTES)
-    if dual_interleaved:
-        # pair-major: for each (pair, kt): tile n0 then tile n1
-        n_pairs = n_tiles // 2
-        dual = np.empty((n_pairs, k_tiles, 2, WH_TILE_BYTES), dtype=np.uint8)
-        dual[:, :, 0, :] = strip[0::2]
-        dual[:, :, 1, :] = strip[1::2]
-        out[:pure] = dual.reshape(-1)
-    else:
-        out[:pure] = strip.reshape(-1)
-    row_sums = (codes.astype(np.int32).sum(axis=1) * 128).astype(np.int32)
-    out[pure : pure + n * 4] = np.ascontiguousarray(row_sums).view(np.uint8)
-    sc = np.asarray(scale_f32, dtype=np.float32)
-    out[pure + n * 4 : pure + n * 8] = np.ascontiguousarray(sc).view(np.uint8)
-    return out.tobytes()
+# WH-I4 column-strip pack is identical across models — one copy in the refft
+# wheel (the pack counterpart to the DeepK/MMA Linear ops). glm46v keeps only
+# its own row-major (v0.6.3 CLI) + dual wrappers below.
+from refft.hexagon.ops.linear import pack_projection_wh_i4  # noqa: E402
 
 
 def pack_projection_wh_i4_dual(codes_nk: np.ndarray, scale_f32: np.ndarray) -> bytes:
