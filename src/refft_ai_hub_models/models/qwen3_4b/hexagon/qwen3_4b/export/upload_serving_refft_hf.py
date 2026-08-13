@@ -49,8 +49,12 @@ Each artifact ending in `.refft` is one packaging variant for
 ## Preferred layout (single-file RFTB)
 
 ```text
-Qwen3-4B-Instruct-2507.refft   # one RFTB file (magic RFTB)
+Qwen3-4B-Instruct-2507-w4-1xHTP.refft   # single HTP, pin-all, no collectives
+Qwen3-4B-Instruct-2507-w4-2xHTP.refft   # dual HTP rank-sharded + 2 AR/layer
 ```
+
+1× and 2× are **separate** RFTBs (do not mix). Both are pin-all single-image
+programs (`retain=true`, `resident_window=0`).
 
 - Container: scheme-driven RFTB (`general.scheme=hexagon.serving.v1`)
 - Load: mmap BlobStore (no extract)
@@ -58,18 +62,10 @@ Qwen3-4B-Instruct-2507.refft   # one RFTB file (magic RFTB)
   multi weight-page pin-all)
 
 ```bash
-# Device smoke (IQ-9075 / ubuntu-arm64-v73)
-PUSH=1 PUSH_MODEL=1 \\
-  MODEL_LOCAL=./Qwen3-4B-Instruct-2507.refft \\
-  PROMPT='Who are you?' NEW_TOKENS=32 \\
-  tasks/refft-hexagon/ubuntu-arm64-v73/run_qwen3_on_151.sh
-```
-
-Or after the file is already on device:
-
-```bash
-refft-hexagon cli --model /path/to/Qwen3-4B-Instruct-2507.refft \\
-  --backend hexagon --prompt "Who are you?" --max_new_tokens 32
+refft-hexagon cli --model Qwen3-4B-Instruct-2507-w4-1xHTP.refft \\
+  --world_size 1 --prompt "Who are you?" --max_new_tokens 12
+refft-hexagon cli --model Qwen3-4B-Instruct-2507-w4-2xHTP.refft \\
+  --world_size 2 --prompt "Who are you?" --max_new_tokens 12
 ```
 
 See: `docs/guides/refft_serving_bundle_rftb.md`,
