@@ -1,0 +1,62 @@
+# Model introduction (hardware-agnostic).
+# Hardware packaging lives under <hardware>/info.yaml; numbers under
+# <hardware>/reports/runs/ (official clocks from sess.generate).
+name: LFM2.5-VL-3B
+id: lfm2_5_vl_3b
+status: measured
+headline: LiquidAI LFM2.5-VL-3B hybrid decoder + SigLIP2 (text-first Hexagon pack).
+domain: Generative AI
+description: >
+  LFM2.5-VL-3B is LiquidAI's 3B vision-language model. The language backbone
+  is the same 30-layer hybrid decoder as LFM2.5-2.6B (22 double-gated
+  short-conv mixers + 8 GQA layers, dense SwiGLU), with rope_theta 1e6 and
+  HF keys under model.language_model.*. Vision is SigLIP2-so400m + gelu
+  projector (not in the first text pack). The hexagon package is a host VISA
+  client (`lfm2_5_vl_3b`) talking to `refft-hexagon`.
+use_case: Image-Text-to-Text
+tags:
+- llm
+- vlm
+- generative-ai
+- quantized
+- lfm
+- lfm2
+- lfm2.5
+applicable_scenarios:
+- On-device Assistant
+- Chat / Instruction Following
+- Image Understanding
+related_models: []
+form_factors:
+- Compute
+- IoT
+- Phone
+has_static_banner: false
+has_animated_banner: false
+dataset: []
+
+architecture:
+  Parameters: '~3B (2.6B hybrid LM + SigLIP2-so400m + gelu projector)'
+  Text hidden size: '2048'
+  Attention: 'GQA 32 query heads / 8 KV heads, head_dim=64 (8 layers)'
+  Token mixers: '22 double-gated short-conv + 8 full-attention'
+  FFN: 'SwiGLU, intermediate 10752'
+  Vision: 'SigLIP2-so400m NaFlex, 1152-d, 27 layers, patch 16; projector 2048 gelu'
+  Vocabulary: '128000'
+  Context length: 'KV capacity set by the VISA layout (default max_prompt=128)'
+  Quantization (published pack): 'AIMET-style W4/W8 PCQ of the language backbone (W4DA16 product path)'
+
+license_type: other
+research_paper: ""
+research_paper_title: LFM2.5-VL-3B
+source_repo: https://huggingface.co/LiquidAI/LFM2.5-VL-3B
+license: https://huggingface.co/LiquidAI/LFM2.5-VL-3B
+model_type_llm: true
+llm_details:
+  call_to_action: View Readme
+  vision_compatible: true
+
+hardwares:
+- id: hexagon
+  runtime: refft-hexagon
+  path: hexagon/

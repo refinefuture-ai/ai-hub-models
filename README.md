@@ -50,6 +50,7 @@ sits under a hardware directory.
 | [Qwen3-1.7B](src/refft_ai_hub_models/models/qwen3_1_7b/) | `qwen3_1_7b` | Measured on Dragonwing IQ-9075 (QCS9075) — 1×HTP pin-all |
 | [Qwen3-4B-Instruct-2507](src/refft_ai_hub_models/models/qwen3_4b/) | `qwen3_4b` | Measured on Dragonwing IQ-9075 (QCS9075) — **reference** |
 | [LFM2.5-2.6B](src/refft_ai_hub_models/models/lfm2_5_2_6b/) | `lfm2_5_2_6b` | Measured on SM8850 and IQ-9075 — hybrid short-conv + GQA |
+| [LFM2.5-VL-3B](src/refft_ai_hub_models/models/lfm2_5_vl_3b/) | `lfm2_5_vl_3b` | Measured on SM8850 (text-first) — same hybrid LM as 2.6B |
 | [LFM2.5-8B-A1B](src/refft_ai_hub_models/models/lfm2_5_8b_a1b/) | `lfm2_5_8b_a1b` | Measured on Dragonwing IQ-9075 (QCS9075) — hybrid MoE, 1×/2×HTP |
 | [SmolVLM2-500M-Video-Instruct](src/refft_ai_hub_models/models/smolvlm2/) | `smolvlm2` | Measured on SM8850 and IQ-9075 — vision+text, pin-all RFTB |
 

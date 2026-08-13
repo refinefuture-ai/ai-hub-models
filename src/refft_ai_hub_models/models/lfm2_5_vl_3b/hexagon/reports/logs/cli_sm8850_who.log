@@ -1,0 +1,44 @@
+[visa_lm] geometry H=2048 hd=64 heads=32 kv_heads=8 rope_theta=1000000.0 partial_rotary=1.000 rotary_dim=64
+[visa_lm] device_world=1 dc_hidden=0 recipe_prefill=pad_to_nearest_C mt_cap=0 collective_max_slot=8192
+[visa_lm] arenas native=29 MiB (programs=26345 KiB) cache=31 MiB io=16 MiB weights_blob=1422 MiB kv_cap=1024 layers=30
+[2026-08-13 21:23:05.134] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write performance to /sys/devices/system/cpu/cpufreq/policy0/scaling_governor: Inappropriate ioctl for device
+[2026-08-13 21:23:05.178] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write 3628800 to /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq: Permission denied
+[2026-08-13 21:23:05.178] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write 3628800 to /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq: Permission denied
+[2026-08-13 21:23:05.178] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write performance to /sys/devices/system/cpu/cpufreq/policy6/scaling_governor: Permission denied
+[2026-08-13 21:23:05.178] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write 4608000 to /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq: Permission denied
+[2026-08-13 21:23:05.178] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write 4608000 to /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq: Permission denied
+[2026-08-13 21:23:05.179] [info] [performance_mode_controller.cc:240] hexagon max performance mode: cpu_policies=0/2 devfreq=0/0 cpu_idle=0/0 power_controls=0/0 write_failures=6
+[2026-08-13 21:23:05.179] [info] [htp_drv.cc:396] refft-hex: Loading driver libcdsprpc.so
+[2026-08-13 21:23:05.260] [info] [session.cc:288] hexagon: session module_path='' module_uri='file:///librefft_hexagon_skel_v81.so?dsp_iface_skel_handle_invoke&_modver=1.0' target=htp arch=81 domain=3 device_id=0 session_id=0
+[2026-08-13 21:23:05.260] [warning] [session.cc:307] hexagon: FASTRPC_GET_URI failed, fallback uri=file:///librefft_hexagon_skel_v81.so?dsp_iface_skel_handle_invoke&_modver=1.0&_dom=cdsp
+[2026-08-13 21:23:05.260] [info] [session.cc:310] hexagon: session final_uri='file:///librefft_hexagon_skel_v81.so?dsp_iface_skel_handle_invoke&_modver=1.0&_dom=cdsp'
+[2026-08-13 21:23:05.260] [info] [session.cc:330] hexagon: dsp thread stack=4194304 bytes
+[2026-08-13 21:23:05.321] [info] [session.cc:367] hexagon: dsp_burst_vote arch=81 strategy=v81_android_cdsp enable=1 rpc_control_latency_us=1000 err=0
+[2026-08-13 21:23:05.338] [info] [session.cc:405] hexagon: session open target=htp name=HTP0 arch=81 domain=3 session=0 queue_id=831252265435136
+[visa_lm] pin-all decode prog_id=1 weights=3 retain=1
+[visa_lm] pin-all programs/prefill_C16_base0_lm1.bin prog_id=2 weights=3 retain=1
+[visa_lm] pin-all programs/prefill_C32_base0_lm1.bin prog_id=3 weights=3 retain=1
+[visa_lm] pin-all programs/prefill_C64_base0_lm1.bin prog_id=4 weights=3 retain=1
+[visa_lm] pin-all programs/prefill_C128_base0_lm1.bin prog_id=5 weights=3 retain=1
+[visa_lm] prefill=pad_C programs=4
+[visa_lm] LoadBundle ok layers=30 kv_cap=1024 prefills=4 vision_dsp=0 task=causal_lm stack=VisaBundleEngine+HtpRuntime retain=1 identity=python_visa
+[visa_lm]   prefill C=16 base=0 lm=1 prog_id=2
+[visa_lm]   prefill C=32 base=0 lm=1 prog_id=3
+[visa_lm]   prefill C=64 base=0 lm=1 prog_id=4
+[visa_lm]   prefill C=128 base=0 lm=1 prog_id=5
+[visa_lm]   decode prog_id=1 weight_pages=3
+[generating] start
+[2026-08-13 21:23:08.749] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write performance to /sys/devices/system/cpu/cpufreq/policy0/scaling_governor: Permission denied
+[2026-08-13 21:23:08.749] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write 3628800 to /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq: Permission denied
+[2026-08-13 21:23:08.749] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write 3628800 to /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq: Permission denied
+[2026-08-13 21:23:08.749] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write performance to /sys/devices/system/cpu/cpufreq/policy6/scaling_governor: Permission denied
+[2026-08-13 21:23:08.749] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write 4608000 to /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq: Permission denied
+[2026-08-13 21:23:08.749] [warning] [performance_mode_controller.cc:146] hexagon max performance mode: failed to write 4608000 to /sys/devices/system/cpu/cpufreq/policy6/scaling_min_freq: Permission denied
+[2026-08-13 21:23:08.749] [info] [performance_mode_controller.cc:240] hexagon max performance mode: cpu_policies=0/2 devfreq=0/0 cpu_idle=0/0 power_controls=0/0 write_failures=6
+[visa_lm] right-pad prompt 22 → C=32 (pad=id=124893 multi=0)
+[visa_lm] prefill_io_checksum=36008504 bytes=527880 resid_f16[0..3]=0,6440,40562,5416 norms_room=257536
+[visa_lm] first_token=41802 pack_n=32 real_n=22
+[visa_lm] y_last_checksum=39858127 f16[0..3]=0,6440,40562,5416
+[generating] done
+#
+I'm LFM2.5-VL-3B, a vision

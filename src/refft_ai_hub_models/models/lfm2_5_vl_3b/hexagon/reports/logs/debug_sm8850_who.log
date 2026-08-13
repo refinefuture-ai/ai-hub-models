@@ -1,0 +1,28 @@
+[1;36m==>[0m sm8850  python -m lfm2_5_vl_3b.cli → 127.0.0.1:5613
+    repo=/workspace/research/tmp/LFM2.5-VL-3B.refft_aimet_pcq_w4w8_dynamic  layers=30  (safetensors, not RFTB)
+[cli] prompt_ids=13 layers=30 linear=hmx
+[cli] quant_dir=/workspace/research/tmp/LFM2.5-VL-3B.refft_aimet_pcq_w4w8_dynamic
+[cli] dsp_lmhead=always  (pf+dc retain=1 shared weights / sess.generate; SDPA flash→decode fused_fp16)
+[cli] VA plan 3584 MiB / dma window 3891 MiB / cap 4096 MiB; weight parts=10L (cache/io caps 896/128 MiB, sized to need in create_model)
+[qwen3] runtime_config native=64 cache=16 io=16 MiB (need cache=2228224 io=1326656; VA plan 3584 MiB / dma window 3891 MiB; CLI 12L parts; embed=host)
+[qwen3] try load server bins key=v6_L30_H2048_hd64_kv8_LFM2.5-VL-3B.refft_aimet_pcq_w4w8_dynamic_f02ab7b375dc_wh_dual…
+[qwen3] cache miss → pack + upload bins
+[qwen3] pack text WH-I4 layout=wh_dual layers=30 (CLI 10L parts)…
+[lfm2] VISA pad: H 2048→2048 hd 64→64 I 10752→10752 qw 2048→2048 kvh=8 kvp=512 gqa_group=4 parts=10L attn=8 conv=22 sdpa_scale=1/sqrt(64) layout=wh_dual
+[qwen3] lm_head int8 page=2 codes_off=407302144 side_off=669446144 V=128000→128000 K=2048 tile=1024 n_tiles=125 (263.2 MB)
+[qwen3] weight pages (CLI 12L parts, 2MiB-aligned): [390.0, 392.0, 640.0] MiB total=1422.0 MiB
+[qwen3] packed WH 1491.1 MB
+[qwen3] upload bin /tmp/refft_hexagon_ops_iq9075/visa/qwen3_bins/v6_L30_H2048_hd64_kv8_LFM2.5-VL-3B.refft_aimet_pcq_w4w8_dynamic_f02ab7b375dc_wh_dual/page_0.bin (408.9 MB)…
+[qwen3] upload bin /tmp/refft_hexagon_ops_iq9075/visa/qwen3_bins/v6_L30_H2048_hd64_kv8_LFM2.5-VL-3B.refft_aimet_pcq_w4w8_dynamic_f02ab7b375dc_wh_dual/page_1.bin (411.0 MB)…
+[qwen3] upload bin /tmp/refft_hexagon_ops_iq9075/visa/qwen3_bins/v6_L30_H2048_hd64_kv8_LFM2.5-VL-3B.refft_aimet_pcq_w4w8_dynamic_f02ab7b375dc_wh_dual/page_2.bin (671.1 MB)…
+[qwen3] warn: could not save WH bins: server returned 0xE0000008 (io error) run_code=0 detail='FileRepo::CopyFromBuffer write failed path=/tmp/refft_hexagon_ops_iq9075/visa/qwen3_bins/v6_L30_H2048_hd64_kv8_LFM2.5-VL-3B.refft_aimet_pcq_w4w8_dynamic_f02ab7b375dc_wh_dual/page_2.bin'
+[qwen3] client pages: IO=16 MiB  CACHE=16 MiB  weights=3 pin-all  native=64 MiB  (parts=10L × 3)
+[cli] model ready in 175.2s (force_repack=False)
+[qwen3] registered prefill_chunks=1 progs=1 decode=462572B C=13 chunk=13 layers=30 H=2048 hd=64 pf_scratch=4882432B (tail=3506176B) dc_scratch=4831232B (tail=3557376B)
+[qwen3] generate setup 2977 ms  C=13 chunk=13 chunks=[(0, 13)] max_new=16 dsp_lmhead=on host_embed=1
+[qwen3] embed table page=6 524.3 MB f16[128000,2048] (streamed)
+[qwen3] generate: first_token=49  TTFT=96.9 ms  TPOT=27.9 ms  TPS=35.79  prefill=96.8 ms  decode=419.1 ms/15 steps  (AP steady_clock; init excluded)
+[cli] generated_ids=[49, 5716, 402, 37115, 26, 22, 29, 6841, 52, 21, 27, 42, 20, 267, 7754, 21239]
+[cli] generated_text="I'm LFM2.5-VL-3B, a vision-language"
+[cli] TTFT=96.9 ms  TPOT=27.9 ms  TPS=35.79  prefill=96.8 ms  decode=419.1 ms/15
+GOLDEN FAIL: first_token=49 (golden=124901)
