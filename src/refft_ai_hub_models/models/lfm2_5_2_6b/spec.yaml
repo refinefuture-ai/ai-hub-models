@@ -1,0 +1,57 @@
+# Model introduction (hardware-agnostic).
+# Hardware packaging lives under <hardware>/info.yaml; numbers under
+# <hardware>/reports/runs/ (official clocks from sess.generate).
+name: LFM2.5-2.6B
+id: lfm2_5_2_6b
+status: measured
+headline: LiquidAI LFM2.5-2.6B hybrid dense decoder for on-device text generation.
+domain: Generative AI
+description: >
+  LFM2.5-2.6B is LiquidAI's 30-layer hybrid decoder (22 double-gated short-conv
+  mixers + 8 GQA attention layers, dense SwiGLU FFN). The hexagon package is a
+  host VISA client (`lfm2_5_2_6b`) talking to `refft-hexagon` on the board.
+  Modeling is built from refft.hexagon.ops.
+use_case: Text-to-Text
+tags:
+- llm
+- generative-ai
+- quantized
+- lfm
+- lfm2
+- lfm2.5
+applicable_scenarios:
+- On-device Assistant
+- Chat / Instruction Following
+related_models: []
+form_factors:
+- Compute
+- IoT
+- Phone
+has_static_banner: false
+has_animated_banner: false
+dataset: []
+
+architecture:
+  Parameters: ~2.69B (30 layers, dense hybrid)
+  Text hidden size: '2048'
+  Attention: 'GQA 32 query heads / 8 KV heads, head_dim=64 (8 layers)'
+  Token mixers: '22 double-gated short-conv + 8 full-attention'
+  FFN: 'SwiGLU, intermediate 10752'
+  Vocabulary: '128000'
+  Context length: 'KV capacity set by the VISA layout (default max_prompt=128)'
+  Quantization (published pack): 'AIMET-style W4/W8 PCQ (W4DA16 product path)'
+
+license_type: other
+research_paper: ""
+research_paper_title: LFM2.5-2.6B
+source_repo: https://huggingface.co/LiquidAI/LFM2.5-2.6B
+license: https://huggingface.co/LiquidAI/LFM2.5-2.6B
+model_type_llm: true
+llm_details:
+  call_to_action: View Readme
+  vision_compatible: false
+
+hardwares:
+- id: hexagon
+  runtime: refft-hexagon
+  path: hexagon/

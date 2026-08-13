@@ -1,0 +1,22 @@
+[1;36m==>[0m sm8850  python -m lfm2_5_2_6b.cli → 127.0.0.1:5611
+    repo=/workspace/research/tmp/LFM2.5-2.6B.refft_aimet_pcq_w4w8_dynamic  layers=30  (safetensors, not RFTB)
+[cli] prompt_ids=13 layers=30 linear=hmx
+[cli] quant_dir=/workspace/research/tmp/LFM2.5-2.6B.refft_aimet_pcq_w4w8_dynamic
+[cli] dsp_lmhead=always  (pf+dc retain=1 shared weights / sess.generate; SDPA flash→decode fused_fp16)
+[cli] VA plan 3584 MiB / dma window 3891 MiB / cap 4096 MiB; weight parts=10L (cache/io caps 896/128 MiB, sized to need in create_model)
+[qwen3] runtime_config native=64 cache=16 io=16 MiB (need cache=2228224 io=1326656; VA plan 3584 MiB / dma window 3891 MiB; CLI 12L parts; embed=host)
+[qwen3] try load server bins key=v6_L30_H2048_hd64_kv8_LFM2.5-2.6B.refft_aimet_pcq_w4w8_dynamic_6bf5e1a333ed_wh_dual…
+[qwen3] load bin /tmp/refft_hexagon_ops_iq9075/visa/qwen3_bins/v6_L30_H2048_hd64_kv8_LFM2.5-2.6B.refft_aimet_pcq_w4w8_dynamic_6bf5e1a333ed_wh_dual/page_0.bin (408.9 MB)…
+[qwen3] load bin /tmp/refft_hexagon_ops_iq9075/visa/qwen3_bins/v6_L30_H2048_hd64_kv8_LFM2.5-2.6B.refft_aimet_pcq_w4w8_dynamic_6bf5e1a333ed_wh_dual/page_1.bin (411.0 MB)…
+[qwen3] load bin /tmp/refft_hexagon_ops_iq9075/visa/qwen3_bins/v6_L30_H2048_hd64_kv8_LFM2.5-2.6B.refft_aimet_pcq_w4w8_dynamic_6bf5e1a333ed_wh_dual/page_2.bin (671.1 MB)…
+[qwen3] loaded 3 weight page(s) from bins in 4.7s (skip pack, hash=6bf5e1a333ed)
+[qwen3] client pages: IO=16 MiB  CACHE=16 MiB  weights=3 pin-all  native=64 MiB  (parts=10L × 3)
+[cli] model ready in 5.3s (force_repack=False)
+[qwen3] registered prefill_chunks=1 progs=1 decode=362604B C=13 chunk=13 layers=30 H=2048 hd=64 pf_scratch=4882432B (tail=3506176B) dc_scratch=4831232B (tail=3557376B)
+[qwen3] generate setup 3025 ms  C=13 chunk=13 chunks=[(0, 13)] max_new=8 dsp_lmhead=on host_embed=1
+[qwen3] embed table page=6 524.3 MB f16[128000,2048] (streamed)
+[qwen3] generate: first_token=66728  TTFT=36.4 ms  TPOT=29.3 ms  TPS=34.14  prefill=34.6 ms  decode=205.1 ms/7 steps  (AP steady_clock; init excluded)
+[cli] generated_ids=[66728, 91, 116077, 34686, 780, 59, 1875, 42]
+[cli] generated_text='<translations[YourTrace</S.”B'
+[cli] TTFT=36.4 ms  TPOT=29.3 ms  TPS=34.14  prefill=34.6 ms  decode=205.1 ms/7
+GOLDEN FAIL: first_token=66728 (golden=40)

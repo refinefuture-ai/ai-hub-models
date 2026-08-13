@@ -1,0 +1,49 @@
+[1;36m==>[0m export RFTB  layers=30  C=16,32,64,128  kv=1024
+    out=/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon/.work/LFM2.5-2.6B-w4.refft
+[export_serving_refft] export_native_bundle → /workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon/.work/.staging_LFM2.5-2.6B-w4.refft
+[export] REFFT_SDPA_PATH=flash_hmx REFFT_VISA_LINEAR_DEEPK=1 layout=wh_dual
+[export] reuse page_0.bin 408.9 MB
+[export] reuse page_1.bin 411.0 MB
+[export] reuse page_2.bin 671.1 MB
+[export] build_decode_program kv_cap=1024
+[export] decode.bin 462572 B
+[export] build_prefill_program C=16 base=0 lm=True…
+[export] prefill_C16_base0_lm1.bin 2182700 B pf_in=325120
+[export] build_prefill_program C=32 base=0 lm=True…
+[export] prefill_C32_base0_lm1.bin 3782188 B pf_in=392704
+[export] build_prefill_program C=64 base=0 lm=True…
+[export] prefill_C64_base0_lm1.bin 6981164 B pf_in=527872
+[export] build_prefill_program C=128 base=0 lm=True…
+[export] prefill_C128_base0_lm1.bin 13569452 B pf_in=798208
+[export] embed_f16 + norms…
+[export] embed_f16.bin 524.3 MB
+[export] serving resource tokenizer.json
+[export] serving resource tokenizer_config.json
+[export] done → /workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon/.work/.staging_LFM2.5-2.6B-w4.refft
+[export] programs: ['programs/decode.bin', 'programs/prefill_C16_base0_lm1.bin', 'programs/prefill_C32_base0_lm1.bin', 'programs/prefill_C64_base0_lm1.bin', 'programs/prefill_C128_base0_lm1.bin']
+[export_serving_refft] staging=/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon/.work/.staging_LFM2.5-2.6B-w4.refft
+[export_serving_refft] files=14
+  embed_f16.bin  (524288000 B)
+  metadata.json  (15908 B)
+  norms_f16.bin  (257536 B)
+  page_0.bin  (408944640 B)
+  page_1.bin  (411041792 B)
+  page_2.bin  (671088640 B)
+  programs/decode.bin  (462572 B)
+  programs/prefill_C128_base0_lm1.bin  (13569452 B)
+  programs/prefill_C16_base0_lm1.bin  (2182700 B)
+  programs/prefill_C32_base0_lm1.bin  (3782188 B)
+  programs/prefill_C64_base0_lm1.bin  (6981164 B)
+  serving_manifest.json  (408 B)
+  tokenizer.json  (17905598 B)
+  tokenizer_config.json  (363 B)
+[export_serving_refft] pack RFTB → /workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon/.work/LFM2.5-2.6B-w4.refft
+[export_serving_refft] rftb=/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon/.work/LFM2.5-2.6B-w4.refft  1965.1 MiB  OK
+    rftb 2.0G  data
+[1;36m==>[0m push /workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon/.work/LFM2.5-2.6B-w4.refft → device:/data/local/tmp/refft_hexagon_lfm2_5_2_6b/LFM2.5-2.6B-w4.refft
+/workspace/research/ssd/projects/refinefuture-ai/ai-hub-models/src/refft_ai_hub_models/models/lfm2_5_2_6b/hexagon/.work/LFM2.5-2.6B-w4.refft: 1 file pushed, 0 skipped. 47.2 MB/s (2060530731 bytes in 41.672s)
+-rw-rw-rw- 1 shell shell 1.9G 2026-08-13 15:18 /data/local/tmp/refft_hexagon_lfm2_5_2_6b/LFM2.5-2.6B-w4.refft
+[1;36m==>[0m export complete
+    cli:   scripts/cli.sh --prompt 'Who are you?'
+    perf:  scripts/perf.sh
+    serve: scripts/serve.sh start

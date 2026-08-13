@@ -1,0 +1,36 @@
+{
+  "board_model": "PLK110",
+  "soc_machine": "SM8850",
+  "soc_family": "Qualcomm",
+  "soc_id": "SM8850",
+  "os_pretty_name": "Android",
+  "os": "Android (aarch64)",
+  "arch": "aarch64",
+  "kernel_release": null,
+  "kernel": null,
+  "cpu": {
+    "model_name": "SM8850",
+    "vendor": "Qualcomm",
+    "scaling_governor_at_measure": null,
+    "scaling_cur_freq_hz": null,
+    "scaling_min_freq_hz": null,
+    "scaling_max_freq_hz": null,
+    "cpufreq_policies": []
+  },
+  "memory": {
+    "mem_total_kib": null,
+    "mem_total_gib": null
+  },
+  "dsp": {
+    "hexagon_arch": "v81",
+    "domains_used": [
+      "cdsp"
+    ]
+  },
+  "runtime": {
+    "binary": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/bin/refft-hexagon",
+    "skel": "/data/local/tmp/refft_hexagon_lfm2_5_2_6b/lib/librefft_hexagon_skel_v81.so"
+  },
+  "model_pack": {},
+  "power_prep": "adb product cli; Android performance-mode writes often denied"
+}
