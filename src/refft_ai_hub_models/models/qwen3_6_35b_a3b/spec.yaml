@@ -1,0 +1,51 @@
+# Model introduction (hardware-agnostic).
+# Facts from the refft lane's model description (refft/native/hexagon/models/qwen3_6_35b_a3b_w4a16.json); license_type is left empty: the
+# lane does not record it (see source_repo). Numbers: hexagon/perf.yaml.
+name: Qwen3.6-35B-A3B
+id: qwen3_6_35b_a3b
+status: measured-via-refft-lane
+headline: Qwen3.6-35B-A3B hybrid MoE vision-language model.
+domain: Generative AI
+description: 'Qwen3.6-35B-A3B is a 40-layer hybrid MoE decoder: 30 Gated DeltaNet and 10 gated-attention
+  layers, each a mixture of 256 experts (top 8) plus a shared expert, with a vision encoder.'
+use_case: Image-Text-to-Text
+tags:
+- llm
+- generative-ai
+- quantized
+- moe
+- qwen
+- qwen3.6
+- vision
+applicable_scenarios:
+- On-device Assistant
+- Chat / Instruction Following
+related_models: []
+form_factors:
+- Compute
+- IoT
+has_static_banner: false
+has_animated_banner: false
+dataset: []
+architecture:
+  Parameters: ~35B total / ~3B active (40 layers, MoE)
+  Text hidden size: '2048'
+  Token mixers: 30 Gated DeltaNet + 10 gated attention
+  Attention: gated attention 16 query heads / 2 KV heads, head_dim=256
+  Linear attention: Gated DeltaNet 16 key / 32 value heads, head_dim=128
+  MoE: 256 experts, top-8, intermediate 512; shared expert 512
+  Vision encoder: hidden 1152, 16 heads, intermediate 4304
+  Vocabulary: '248320'
+license_type: ''
+research_paper: ''
+research_paper_title: Qwen3.6-35B-A3B
+source_repo: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+license: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+model_type_llm: true
+llm_details:
+  call_to_action: View Readme
+  vision_compatible: true
+hardwares:
+- id: hexagon
+  runtime: refft lane (package pending)
+  path: hexagon/

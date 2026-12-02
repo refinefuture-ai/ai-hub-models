@@ -1,0 +1,203 @@
+# The test config of MiniCPM-V-4.7-35B-A3B on board 172 (report_tool.sh;
+# format: src/refft_ai_hub_models/report_tool/config.py; paths relative to this
+# file). From the refft lane's benchmark/perf/configs/minicpm_v4_7-35b-a3b-board172.yaml.
+schema: refft.perf_config.v1
+name: minicpm_v4_7_35b_a3b-board172
+board:
+  name: board 172
+  host: root@10.10.0.172
+  lock: board-172
+model:
+  name: MiniCPM-V-4.7-35B-A3B
+  quantization: W4A16
+  context_slots: 131072
+measure:
+  decode_tokens: 12
+  runner: null
+  sweep_manifest: null
+  cdsp:
+    2x:
+      sides:
+      - MINICPM_V4_7_35B_A3B:tp2
+      - MCT3
+      package: /data/refft_pipeline_minicpm-v4_7-35b-a3b-w4a16_pack
+      plan:
+      - group: sweep
+        rounds: 3
+        lengths:
+        - 30
+        - 60
+        - 90
+        - 128
+        - 148
+        - 256
+        - 276
+        - 512
+        - 532
+        - 1024
+        - 1044
+        - 1536
+        - 2048
+        - 2068
+        - 2560
+        - 3072
+        - 3092
+        - 3584
+        - 3967
+      - group: long
+        rounds: 2
+        lengths:
+        - 8192
+        - 16384
+        - 32768
+        - 65536
+        - 130944
+baselines:
+- name: llama.cpp
+  dsp: 2
+  source:
+    text: 'llama.cpp, 512 prompt tokens, 2× cDSP: TTFT 1.46 s, TPS 15 (stated by the user, 2026-11-25;
+      on the 512 row by the user, 2026-11-30)'
+  contexts:
+  - context: 512
+    ttft_ms: 1460
+    decode_tok_s: 15
+mmlu: null
+page:
+  output: report_minicpm_v4_7_35b_a3b-board172.html
+  table:
+    type: standard
+  chart_baseline:
+    name: QNN
+    label: QNN · 1× cDSP
+  title: MiniCPM-V-4.7-35B-A3B refft vs llama.cpp
+  eyebrow: 2× cDSP (CDSP0 + CDSP1) · MiniCPM-V-4.7-35B-A3B W4A16 (text decoder)
+  section_eyebrow: decode = 12 · refft 2× cDSP / llama.cpp 2× cDSP at 512
+  conditions:
+  - 'Hardware: IQ-9075 EVK'
+  - 'OS: Ubuntu 24.04'
+  - 'Model: MiniCPM-V-4.7-35B-A3B'
+  - 'Quantization: W4A16'
+  - 'PPL: +4.62%'
+  lede: '2× cDSP only (the user’s order of 2026-11-26): decode profile off (refft-cli f140683ad, --decode_profile_step
+    unset). The 19-length sweep at 3 rounds, 57 of 57 loads (3584 round 1 re-run after a failed DDR range
+    check); long rows 8192, 16384, 32768, 65536 and 130944 at 2 rounds each (the user''s order: 2 rounds
+    at >=4k). Every load starts from its own reboot, which stands in for the power cycle on this board
+    (it has no power relay; the user’s ruling of 2026-11-26). Fresh refft measurements at {n_measured}
+    of the 19 original prompt lengths, every one within the 131072-slot context; the 1× cDSP cells read
+    -, and QC AI Hub publishes no QNN or llama.cpp values for this model (those cells read -). Prefill
+    and decode run tensor-parallel on both cDSPs (--tp_decode=tp, decisions 83 / 84 / 85 / 101), the same
+    modules, packs and prompts as the board 213 report; every generated id equals board 213’s at every
+    length board 213 measured.'
+  facts:
+  - - board
+    - IQ-9075 EVK · QCS9075
+  - - OS
+    - Ubuntu 24.04
+  - - DSP
+    - 2× CDSP0+1 (1× -)
+  - - model
+    - MiniCPM-V-4.7-35B-A3B W4A16 (text decoder)
+  - - weights
+    - model.safetensors 17.23 GiB · sha256 ed33fa1c597a…
+  - - board pack
+    - 17.67 GiB text-only pd0 (the shipping vision pd0 is +652 MiB)
+  - - perplexity
+    - 1.0462× BF16 (fake-quant; over the 1.03 gate, published all-W4 under decision 29)
+  - - refft
+    - '{code_ref}'
+  - - refft measured
+    - '{date}'
+  - - MMLU
+    - N/A
+  summary:
+  - - '{first_tps:.2f} tok/s'
+    - 2× cDSP · prefill 30 · decode 12
+  - - '{ttft_128:.1f} ms'
+    - 2× cDSP TTFT at prefill 128
+  - - '{last_tps:.2f} tok/s'
+    - 2× cDSP · prefill {last_n} · decode 12
+  - - '{n_measured} / 19'
+    - Original lengths within the 131072-slot context · decode 12
+  notes:
+  - '<b>Board 172:</b> IQ-9075 EVK (QCS9075, soc_id 676, rev 2.0) running Ubuntu 24.04 on <code>6.8.0-1080-qcom-refft</code>:
+    Ubuntu’s linux-qcom 6.8.0-1080.85 with the 2 MiB system-heap patch (as board 213’s A1 kernel) and
+    the fastrpc page add / del and mem-remap patches ported to 6.8; the FastRPC userspace is upstream
+    qualcomm/fastrpc (Ubuntu’s libcdsprpc does not export <code>fastrpc_session_dev</code>). Board 213
+    runs the Qualcomm Linux image on 6.18.30.'
+  - <b>Reboot instead of power cycle:</b> board 172 has no power relay; the user ruled on 2026-11-26 that
+    a reboot (<code>systemctl reboot</code>) stands in for the power cycle there. Every load starts from
+    its own reboot (one load a boot), boots <code>{boots}</code>.
+  - <b>2× cDSP only:</b> the user’s order of 2026-11-26. The 1× cDSP cells read -; the 2× cDSP columns
+    hold every measurement.
+  - '<b>QNN / llama.cpp:</b> QC AI Hub publishes no values for this model on Dragonwing IQ-9075 EVK. llama.cpp
+    has one value, at 512 prompt tokens on 2× cDSP: TTFT 1.46 s and TPS 15 (stated by the user, 2026-11-25);
+    every other QNN / llama.cpp cell reads -.'
+  - <b>Correctness:</b> every length’s ids are equal across its rounds (3 for the sweep, 2 for the long
+    rows), and equal to board 213’s at every length board 213 measured (the 19 sweep lengths, 8192, 32768
+    and 65536); 16384 and 130944 have no board 213 run. The decode profile changes no id (the same-binary
+    A/B of 2026-11-26).
+  - '<b>Sources:</b> <code>run_board172_tp.sh</code> (minicpm_v4_7/scripts), decode profile off: sweep
+    <code>ab_20261126T030844Z_b172_f140683ad_rerun_sweep</code> (3584 round 1 re-run as <code>..._rerun_3584</code>
+    after a failed DDR range check), long rows <code>ab_20261126T030844Z_b172_f140683ad_rerun_long</code>
+    (rounds 1–2); side MCTN (refft-cli <code>f140683ad</code>, TP module 8e4a5c1b built at <code>b7589434b</code>,
+    <code>--tp_decode=tp</code>).'
+  - '<b>prefill</b> is prompt length: the whole prompt after the chat template (system and user turns
+    and the assistant header, no think block), counted in ids of the model''s own tokenizer; <b>decode</b>
+    is generated tokens. The {n_measured} original lengths within the 131072-slot context are measured
+    at decode 12 (3 rounds) for 2× cDSP; the other lengths read NOT SUPPORTED. Future performance sweeps
+    use decode 12 only.'
+  - <b>TTFT</b> includes complete prefill and ends at the first generated token; model loading is recorded
+    separately. <b>TPS</b> is (decode − 1) / first-to-last-token time.
+  - '<b>Statistics:</b> each refft cell reads best / mean over the validated rounds of its prompt / DSP
+    count: best is the lowest TTFT and the highest TPS (which may come from different runs), mean the
+    rounds’ arithmetic mean; a row of one sample shows its value. Raw samples, descriptive means and selected-run
+    provenance are retained. Optimization acceptance uses paired A/B means; displayed best values do not
+    determine net gain.'
+  - <b>Configuration:</b> context max(prompt, 128) + 12 in whole 32-slot blocks for the {n_measured}-length
+    decode-12 sweep, at most 131072; <code>--htp_count=2 --pd_mode=rolling --tp_decode=tp</code>, the
+    40 expert pages rolled through 2 windows of 512 MiB; a prompt past 4096 rows runs layer-major in passes
+    of 4096 rows (the pages cycled once a pass); 4 HVX workers, 0 DMA engines, 1 matrix worker; greedy
+    decoding with EOS 248044.
+  - '<b>Weights:</b> the product <code>MiniCPM-V-4.7-35B-A3B.refft_w4a16_ufixed16_pcq</code>: <code>model.safetensors</code>
+    18 504 278 150 B (17.23 GiB), sha256 <code>ed33fa1c597a…</code>, 1164 tensors (U8 471, U16 102, F32
+    471, BF16 120). Board pack <code>/data/refft_pipeline_minicpm-v4_7-35b-a3b-w4a16_pack</code>: pd0
+    5 404 368 896 + pd1 4 349 501 440 + pd2 4 353 695 744 + pd3 4 862 046 208 = 18 969 612 288 B (17.67
+    GiB); lm_head and the embedding padded from 248 144 to 248 320 rows by the pack builder (zero rows;
+    decision 136). The 40 expert pages as Qwen3.5 / 3.6’s. The pack measured is the text-only pd0; the
+    shipping first pack adds the vision records (+683 585 536 B, +652 MiB), its text tensors byte-identical.'
+  - '<b>W4A16:</b> as <code>refft_quantization_metadata.json</code> (<code>refft.hexagon_mixed_ufixed4x2_ufixed8_fp16_metadata.v1</code>;
+    its <code>weight_kinds</code>: dense 120, ufixed16 101, ufixed4x2 390, ufixed8 81) and <code>activation_quant_tensors.json</code>
+    state it. W4 linears: ufixed4x2, per-channel (PCQ, row) scale, zero point 8, 390 tensors (every GDN
+    and attention projection, the shared experts and each layer''s fused routed experts, one scale per
+    expert per row). int8 linears: ufixed8, per-channel, zero point 128, 81 tensors (<code>lm_head.weight</code>,
+    the 40 routers <code>mlp.gate</code> and the 40 shared-expert gates). Embedding and norms: ufixed16
+    per-tensor, 102. Dense F32: 120. A16 activations: ufixed16, static per-tensor, 42 355 encodings (42
+    263 calibrated, 92 aliases; 40 960 of them the routed experts'' own). KV caches: ufixed8 static per-tensor,
+    20.'
+  - '<b>Precision:</b> WikiText-2 perplexity (16 × 2048 test windows, refft-qimet fake-quantized weights
+    and static activations): BF16 6.682956; the product 6.991745 (<b>1.0462×</b> BF16, W4A16 PPL +4.62
+    %; validation ratio 1.044). This is over the 1.03 gate; the user approved publishing all-W4 under
+    decision 29 (the Qwen3.6 precedent at 1.036). IDs against the fake-quantized reference (<code>reference_layerwise_moe.py</code>,
+    float32 fake quantization, 32 greedy tokens) on the six reference prompts: coherence1, coherence2,
+    coherence3 and wiki128 32 / 32, coherence0 25 / 32, wiki30 14 / 32; single and TP equal at every prompt
+    (<a href="../../qwen3_5/moe35-rolling/results/mcp_ids_20261121T130840Z.md">mcp_ids_20261121T130840Z</a>).'
+  - '<b>MMLU:</b> N/A. MMLU (5-shot, 57 subjects) was not run for MiniCPM-V-4.7-35B-A3B: not authorized
+    yet (the shared RTX 4090 on 10.10.0.110); N/A. The standard is 5-shot, all 57 subjects, BF16 against
+    the W4A16 fake-quantized product (AGENTS 7.9.3.3).'
+  - <b>TP prefill and decode:</b> <code>--htp_count=2 --pd_mode=rolling --tp_decode=tp</code>; prefill
+    uses output-channel-sharded full-K projections on CDSP0 and CDSP1, the routed experts split whole
+    between them, preserving original banks and quantization; decode runs tensor-parallel on both at every
+    length (decisions 83 / 84; one-row gathers, decision 85 / 101; placement A2, decisions 87 / 88 / 90;
+    the peer adopts the decode PD’s records, states and prompt buffers as exact blocks, decisions 97 /
+    98 / 100 / 101).
+  - <b>Comparison scope:</b> no 1× cDSP side on this board and no QC AI Hub values, so no ratio is computed.
+  - <b>Evidence:</b> <a href="../../benchmark/results/ab_20261126T030844Z_b172_f140683ad_rerun_sweep_minicpm_v4_7-35b-a3b-board172_rolling_ab.csv">d12
+    CSV</a> / <a href="../../benchmark/results/ab_20261126T030844Z_b172_f140683ad_rerun_sweep_minicpm_v4_7-35b-a3b-board172_rolling_ab.csv.log">IDs/log</a>;
+    <a href="x.validation.json">validation manifest</a>; <a href="../README.md">reproduction task</a>.
+  - <b>Run dates:</b> session filenames use controller UTC; the TTFT/TPS use elapsed DSP timers rather
+    than wall-clock timestamps.
+  contact:
+    text: 'Refft.ai（北京精微致远科技有限公司）, Mobile: +8613601058554'
+    email: mingzhang@refinefuture.ai
+  vision: null

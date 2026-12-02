@@ -1,0 +1,48 @@
+# Model introduction (hardware-agnostic).
+# Facts from the refft lane's model description (refft/native/hexagon/models/qwen3_5_0_8b_w4a16.json); license_type is left empty: the
+# lane does not record it (see source_repo). Numbers: hexagon/perf.yaml.
+name: Qwen3.5-0.8B
+id: qwen3_5_0_8b
+status: measured-via-refft-lane
+headline: Qwen3.5-0.8B hybrid linear-attention language model for on-device text generation.
+domain: Generative AI
+description: 'Qwen3.5-0.8B is a 24-layer hybrid decoder: 18 Gated DeltaNet (linear attention) and 6 gated-attention
+  layers, each with a SwiGLU FFN.'
+use_case: Text-to-Text
+tags:
+- llm
+- generative-ai
+- quantized
+- qwen
+- qwen3.5
+applicable_scenarios:
+- On-device Assistant
+- Chat / Instruction Following
+related_models: []
+form_factors:
+- Compute
+- IoT
+has_static_banner: false
+has_animated_banner: false
+dataset: []
+architecture:
+  Parameters: ~0.8B (24 layers, dense)
+  Text hidden size: '1024'
+  Token mixers: 18 Gated DeltaNet + 6 gated attention
+  Attention: gated attention 8 query heads / 2 KV heads, head_dim=256
+  Linear attention: Gated DeltaNet 16 key / 16 value heads, head_dim=128
+  FFN: SwiGLU, intermediate 3584
+  Vocabulary: '248320'
+license_type: ''
+research_paper: ''
+research_paper_title: Qwen3.5-0.8B
+source_repo: https://huggingface.co/Qwen/Qwen3.5-0.8B
+license: https://huggingface.co/Qwen/Qwen3.5-0.8B
+model_type_llm: true
+llm_details:
+  call_to_action: View Readme
+  vision_compatible: false
+hardwares:
+- id: hexagon
+  runtime: refft lane (package pending)
+  path: hexagon/

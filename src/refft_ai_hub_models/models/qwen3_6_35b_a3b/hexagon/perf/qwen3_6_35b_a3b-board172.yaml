@@ -1,0 +1,198 @@
+# The test config of Qwen3.6-35B-A3B on board 172 (report_tool.sh;
+# format: src/refft_ai_hub_models/report_tool/config.py; paths relative to this
+# file). From the refft lane's benchmark/perf/configs/qwen3_6-35b-a3b-board172.yaml.
+schema: refft.perf_config.v1
+name: qwen3_6_35b_a3b-board172
+board:
+  name: board 172
+  host: root@10.10.0.172
+  lock: board-172
+model:
+  name: Qwen3.6-35B-A3B
+  quantization: W4A16
+  context_slots: 131072
+measure:
+  decode_tokens: 12
+  runner: null
+  sweep_manifest: null
+  cdsp:
+    1x:
+      sides:
+      - R172
+      package: /data/refft_pipeline_qwen3_6-35b-a3b-w4a16_pack
+      plan:
+      - group: sweep
+        rounds: 3
+        lengths:
+        - 30
+        - 60
+        - 90
+        - 128
+        - 148
+        - 256
+        - 276
+        - 512
+        - 532
+        - 1024
+        - 1044
+        - 1536
+        - 2048
+        - 2068
+        - 2560
+        - 3072
+        - 3092
+        - 3584
+        - 3967
+    2x:
+      sides:
+      - R172:tp2
+      package: /data/refft_pipeline_qwen3_6-35b-a3b-w4a16_pack
+      plan:
+      - group: sweep
+        rounds: 3
+        lengths:
+        - 30
+        - 60
+        - 90
+        - 128
+        - 148
+        - 256
+        - 276
+        - 512
+        - 532
+        - 1024
+        - 1044
+        - 1536
+        - 2048
+        - 2068
+        - 2560
+        - 3072
+        - 3092
+        - 3584
+        - 3967
+baselines: []
+mmlu: null
+page:
+  output: report_qwen3_6_35b_a3b-board172.html
+  table:
+    type: standard
+  chart_baseline:
+    name: QNN
+    label: QNN · 1× cDSP
+  title: Qwen3.6-35B-A3B refft
+  eyebrow: CDSP1 · Qwen3.6-35B-A3B W4A16
+  section_eyebrow: decode = 12 · refft new · no QC AI Hub values
+  conditions:
+  - 'Hardware: IQ-9075 EVK'
+  - 'OS: Ubuntu 24.04'
+  - 'Model: Qwen3.6-35B-A3B'
+  - 'Quantization: W4A16'
+  - 'PPL: +3.64%'
+  lede: 'Every load after its own reboot (it stands in for the power cycle on this board; the user''s
+    ruling of 2026-11-26). Fresh refft measurements at {n_measured} of the 19 original prompt lengths,
+    every one within the 131072-slot context; no QNN / Genie baseline exists for this model, so every
+    QNN value and ratio reads N/A, and the other lengths read NOT SUPPORTED. The blue 2× cDSP columns
+    run TP prefill and decode tensor-parallel on both cDSPs (--tp_decode=tp: decision 85’s one-row gathers,
+    placement A2, the peer adopting the decode PD’s shared blocks; decisions 83 / 84 / 101), the modules
+    instantiated from the shared 35B-A3B family code over Qwen3.6-35B-A3B’s own model (decisions 119 /
+    120).'
+  facts:
+  - - board
+    - IQ-9075 EVK · QCS9075
+  - - DSP
+    - 1× CDSP1 / 2× CDSP0+1
+  - - model
+    - Qwen3.6-35B-A3B W4A16
+  - - weights
+    - model.safetensors 17.23 GiB · sha256 637bf4c43919…
+  - - board pack
+    - '17.67 GiB: 2.20 GiB resident + 40 expert pages'
+  - - perplexity
+    - 1.0364× BF16 (fake-quant)
+  - - refft
+    - '{code_ref}'
+  - - refft measured
+    - '{date}'
+  - - QNN / llama.cpp
+    - none on QC AI Hub (-)
+  - - MMLU
+    - N/A
+  summary:
+  - - '{first_tps:.2f} tok/s'
+    - Single cDSP · prefill 30 · decode 12
+  - - '{tp_vs_single_last:.2f}×'
+    - 2× cDSP TPS at {last_n} vs new single
+  - - '{n_measured} / 19'
+    - Original lengths within the 131072-slot context · decode 12
+  notes:
+  - <b>Provenance:</b> QC AI Hub publishes no values for Qwen3.6-35B-A3B on Dragonwing IQ-9075 EVK, so
+    its QNN and llama.cpp columns read -. The {n_measured}-length decode-12 measurements use <code>{code_ref}</code>,
+    archived side <code>R172</code>.
+  - '<b>Sources (board 172):</b> one run of single (<code>R172</code>) and TP (<code>R172:tp2</code>,
+    <code>--tp_decode=tp</code>), 3 rounds round-major, every load from its own reboot, greedy on the
+    benchmark path: <code>ab_20261201T131609Z_b172_q36_7ae25138a.csv</code> (the 19 reference lengths).
+    Round 3''s 3072 2×, 3584 1× and 3967 1× / 2× failed (DDR range checks or no run line) and were re-run;
+    3967 2× twice. The long rows were stopped by the user''s ruling of 2026-12-02. Every generated id
+    equals board 213''s at every length and DSP count.'
+  - '<b>prefill</b> is prompt length: the whole prompt after the chat template (system and user turns
+    and the assistant header, no think block), counted in ids of the model''s own tokenizer; <b>decode</b>
+    is generated tokens. The {n_measured} original lengths within the 131072-slot context are measured
+    at decode 12 (3 rounds) for both 1× and 2× cDSP; the other lengths read NOT SUPPORTED. Future performance
+    sweeps use decode 12 only.'
+  - <b>TTFT</b> includes complete prefill and ends at the first generated token; model loading is recorded
+    separately. <b>TPS</b> is (decode − 1) / first-to-last-token time.
+  - '<b>Statistics:</b> each refft cell reads best / mean over the validated rounds of its prompt / DSP
+    count: best is the lowest TTFT and the highest TPS (which may come from different runs), mean the
+    rounds’ arithmetic mean; a row of one sample shows its value. Raw samples, descriptive means and selected-run
+    provenance are retained. Optimization acceptance uses paired A/B means; displayed best values do not
+    determine net gain.'
+  - <b>Configuration:</b> context max(prompt, 128) + 12 in whole 32-slot blocks for the {n_measured}-length
+    decode-12 sweep, at most 131072; one PD, <code>--pd_mode=rolling</code>, the 40 expert pages rolled
+    through 2 windows of 512 MiB; a prompt past 4096 rows runs layer-major in passes of 4096 rows (the
+    pages cycled once a pass); 4 HVX workers, 0 DMA engines, 1 matrix worker; greedy decoding with EOS
+    248044.
+  - '<b>Weights:</b> the product <code>Qwen3.6-35B-A3B.refft_w4a16_ufixed16_pcq</code>: <code>model.safetensors</code>
+    18 505 365 178 B (17.23 GiB), sha256 <code>637bf4c43919…</code>, 1164 tensors (U8 471, U16 102, F32
+    471, BF16 120). Board pack <code>/data/refft_pipeline_qwen3_6-35b-a3b-w4a16_pack</code>: pd0 5 404
+    368 896 + pd1 4 349 501 440 + pd2 4 353 695 744 + pd3 4 862 046 208 = 18 969 612 288 B (17.67 GiB).
+    Resident: 2 360 168 448 B (2.20 GiB: the 40 layers’ resident parts, 760 MiB; the embedding and RoPE
+    tables; the lm_head record; the PD headers). The 40 expert pages: 16 609 443 840 B (15.47 GiB), each
+    layer’s expert block 415 236 096 B (396 MiB: 256 experts at a 1 622 016 B stride) copied into its
+    own page padded to exactly 512 MiB (536 870 912 B; 20 GiB of AP rpcmem for the 40).'
+  - '<b>W4A16:</b> as <code>refft_quantization_metadata.json</code> (<code>refft.hexagon_mixed_ufixed4x2_ufixed8_fp16_metadata.v1</code>;
+    its <code>weight_kinds</code>: dense 120, ufixed16 101, ufixed4x2 390, ufixed8 81) and <code>activation_quant_tensors.json</code>
+    state it. W4 linears: ufixed4x2, per-channel (PCQ, row) scale, zero point 8, 390 tensors (every GDN
+    and attention projection, the shared experts and each layer''s fused routed experts, one scale per
+    expert per row). int8 linears: ufixed8, per-channel, zero point 128, 81 tensors (<code>lm_head.weight</code>,
+    the 40 routers <code>mlp.gate</code> and the 40 shared-expert gates). Embedding and norms: ufixed16
+    per-tensor, 102. Dense F32: 120. A16 activations: ufixed16, static per-tensor, 42 355 encodings (42
+    263 calibrated, 92 aliases; 40 960 of them the routed experts'' own). KV caches: ufixed8 static per-tensor,
+    20.'
+  - '<b>Precision:</b> WikiText-2 perplexity (16 × 2048 test windows, refft-qimet <code>eval_layerwise_ppl.py</code>,
+    fake-quantized weights and static activations): BF16 6.5412; the product 6.7795 (<b>1.0364×</b> BF16).
+    There is no 35B device-model perplexity. IDs against the fake-quantized reference (<code>reference_layerwise_moe.py</code>,
+    float32 fake quantization, 32 greedy tokens) on the six reference prompts: wiki30 16 / 32, wiki128
+    15 / 32, the other four 32 / 32, single and TP equal (<a href="../../qwen3_5/moe35-rolling/results/laneq36_q6_reference_ids_20261112.md">laneq36_q6_reference_ids_20261112</a>).'
+  - <b>MMLU:</b> N/A. MMLU was not run for Qwen3.6-35B-A3B; no result exists. The standard is 5-shot,
+    all 57 subjects, BF16 against the W4A16 fake-quantized product (AGENTS 7.9.3.3).
+  - <b>Output:</b> single/TP IDs are checked at every length and every round at decode 12. All IDs are
+    equal. Diagnostic capture is disabled.
+  - <b>TP prefill and decode:</b> <code>--htp_count=2 --pd_mode=rolling --tp_decode=tp</code>; prefill
+    uses output-channel-sharded full-K projections on CDSP0 and CDSP1, the routed experts split whole
+    between them, preserving original banks and quantization; decode runs tensor-parallel on both at every
+    length (decisions 83 / 84; one-row gathers, decision 85 / 101; placement A2, decisions 87 / 88 / 90;
+    the peer adopts the decode PD’s records, states and prompt buffers as exact blocks, decisions 97 /
+    98 / 100 / 101).
+  - <b>Comparison scope:</b> QC AI Hub publishes no values for this model, so every QNN / llama.cpp value
+    and ratio reads -. refft 2× uses an additional DSP and remains grouped separately.
+  - <b>Evidence:</b> <a href="../../benchmark/results/ab_20261201T131609Z_b172_q36_7ae25138a.csv">d12
+    CSV</a> / <a href="../../benchmark/results/ab_20261201T131609Z_b172_q36_7ae25138a.csv.log">IDs/log</a>;
+    <a href="x.validation.json">validation manifest</a>; <a href="../README.md">reproduction task</a>.
+  - <b>Run dates:</b> session filenames use controller UTC; every load started from its own power cycle,
+    boots <code>{boots}</code>. The board logger wall clock is not synchronized; TTFT/TPS use elapsed
+    DSP timers rather than wall-clock timestamps.
+  contact:
+    text: 'Refft.ai（北京精微致远科技有限公司）, Mobile: +8613601058554'
+    email: mingzhang@refinefuture.ai
+  vision:
+    source: vision_qwen3_5_35b_p1_20261113.json
