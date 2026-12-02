@@ -440,6 +440,56 @@ precisions:
                   prompt: Who are you?
                   ignore_eos: true
                   source: metrics.genie.query.kpis
+              per_length:
+                provenance:
+                  commit: 0.6.5.dev672+gbc3f6c0ac
+                  date: "2026-08-13T08:16:03Z"
+                  writer: scripts/write_perf_yaml.py
+                  sources:
+                    - reports/runs/20260813_011553.json
+                  boot_ids: null
+                  platform: null
+                  manifest: null
+                lengths:
+                  - n: 64
+                    prompt_id: prefill_c64
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 40.56
+                      mean: 40.56
+                    tps:
+                      best: null
+                      mean: null
+                    decode_tokens: 1
+                    context: null
+                    accepted: true
+                  - n: 128
+                    prompt_id: prefill_c128
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 74.22
+                      mean: 74.22
+                    tps:
+                      best: null
+                      mean: null
+                    decode_tokens: 1
+                    context: null
+                    accepted: true
+                  - n: 12
+                    prompt_id: who_are_you
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 28.71
+                      mean: 28.71
+                    tps:
+                      best: 92.34
+                      mean: 92.34
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
           Dragonwing IQ-9075 (QCS9075) 1×HTP:
             refft:
               llm_metrics:
@@ -576,3 +626,53 @@ precisions:
                   prompt: Who are you?
                   ignore_eos: true
                   source: metrics.genie.query.kpis
+              per_length:
+                provenance:
+                  commit: 0.6.5.dev672+gbc3f6c0ac
+                  date: "2026-08-13T08:16:33Z"
+                  writer: scripts/write_perf_yaml.py
+                  sources:
+                    - reports/runs/20260813_011623.json
+                  boot_ids: null
+                  platform: null
+                  manifest: null
+                lengths:
+                  - n: 64
+                    prompt_id: prefill_c64
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 97.52
+                      mean: 97.52
+                    tps:
+                      best: null
+                      mean: null
+                    decode_tokens: 1
+                    context: null
+                    accepted: true
+                  - n: 128
+                    prompt_id: prefill_c128
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 144.9
+                      mean: 144.9
+                    tps:
+                      best: null
+                      mean: null
+                    decode_tokens: 1
+                    context: null
+                    accepted: true
+                  - n: 12
+                    prompt_id: who_are_you
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 76.08
+                      mean: 76.08
+                    tps:
+                      best: 99.79
+                      mean: 99.79
+                    decode_tokens: 12
+                    context: null
+                    accepted: true

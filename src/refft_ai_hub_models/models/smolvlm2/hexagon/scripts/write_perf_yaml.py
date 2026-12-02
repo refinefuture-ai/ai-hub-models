@@ -105,6 +105,129 @@ def yaml_dump(value: Any, indent: int = 0) -> str:
     return pad + scalar(value) + "\n"
 
 
+
+# --- per-length section and refft-lane devices -----------------------------
+#
+# Every device's refft block also carries `per_length`: one row per measured
+# prompt (n = prompt tokens) with the best / mean TTFT and decode TPS over its
+# runs, the run count and the provenance, rebuilt from the run records on every
+# write (the report tool, src/refft_ai_hub_models/report_tool, reads it).
+# Measurements of the refft lane (the refft repository's Hexagon pipeline,
+# board-run CSVs) are kept apart from the product-binary devices under their
+# own device keys, as run records in hexagon/perf/runs/*.json written by
+# report_tool.sh; every write merges them back (`devices`, `precisions` and the
+# list `refft_lane_devices`), so a perf.sh run never drops them.
+
+# The per-length rows of a product run; the refft lane's rows are its own.
+PER_LENGTH_PRODUCT_GROUP = "product"
+# Where a hardware package keeps its refft-lane run records.
+LANE_RUNS_DIR = Path("perf") / "runs"
+
+
+class _ExactText(str):
+    """A string of the per-length / lane sections: written quoted when a YAML
+    loader would otherwise read it as another type (e.g. an all-digit boot id)."""
+
+
+# Strings a YAML loader would type: ints / floats / dates / bools / null.
+_YAML_AMBIGUOUS = re.compile(
+    r"^(?:[-+]?[0-9][0-9_]*|[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*(?:[eE][-+]?[0-9]+)?"
+    r"|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt ].*)?|0x[0-9a-fA-F_]+|0o?[0-7_]+"
+    r"|(?:y|Y|yes|Yes|YES|n|N|no|No|NO|true|True|TRUE|false|False|FALSE"
+    r"|on|On|ON|off|Off|OFF|null|Null|NULL|~)|\.(?:inf|Inf|INF|nan|NaN|NAN))$")
+
+
+def _exact(value: Any) -> Any:
+    """@p value with every string an _ExactText (dicts and lists recursively)."""
+    if isinstance(value, str):
+        return _ExactText(value)
+    if isinstance(value, dict):
+        return {k: _exact(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_exact(v) for v in value]
+    return value
+
+
+def per_length_section(lengths: list[dict[str, Any]], *, commit: Any, date: Any,
+                       writer: str, sources: list[str]) -> dict[str, Any]:
+    """The per_length block: its provenance and its rows (empty values as null)."""
+    return _exact({
+        "provenance": {
+            "commit": commit,
+            "date": date,
+            "writer": writer,
+            "sources": sources or None,
+            "boot_ids": None,
+            "platform": None,
+            "manifest": None,
+        },
+        "lengths": lengths,
+    })
+
+
+def per_length_row(*, n: Any, prompt_id: Any, runs: Any, ttft_best: Any, ttft_mean: Any,
+                   tps_best: Any, tps_mean: Any, decode_tokens: Any) -> dict[str, Any]:
+    """One per-length row of a product measurement."""
+    return {
+        "n": n,
+        "prompt_id": prompt_id,
+        "group": PER_LENGTH_PRODUCT_GROUP,
+        "runs": runs,
+        "ttft_ms": {"best": ttft_best, "mean": ttft_mean},
+        "tps": {"best": tps_best, "mean": tps_mean},
+        "decode_tokens": decode_tokens,
+        "context": None,
+        "accepted": True,
+    }
+
+
+def load_lane_records(hardware: Path) -> list[dict[str, Any]]:
+    """The hardware package's refft-lane run records (hexagon/perf/runs/*.json)."""
+    out = []
+    for p in sorted((hardware / LANE_RUNS_DIR).glob("*.json")):
+        rec = json.loads(p.read_text(encoding="utf-8"))
+        for key in ("name", "precision", "component", "entry", "refft"):
+            if key not in rec:
+                raise SystemExit(f"{p}: lane run record lacks {key!r}")
+        out.append(rec)
+    return out
+
+
+def merge_lane_records(doc: dict[str, Any], records: list[dict[str, Any]]) -> dict[str, Any]:
+    """@p doc with the refft-lane devices appended (devices, precisions and
+    refft_lane_devices); every existing key and value is left as it was."""
+    if not records:
+        return doc
+    for rec in records:
+        doc["devices"][rec["name"]] = _exact(rec["entry"])
+        components = doc["precisions"].setdefault(rec["precision"], {"components": {}})["components"]
+        metrics = components.setdefault(rec["component"], {"performance_metrics": {}})
+        metrics["performance_metrics"][rec["name"]] = {"refft": _exact(rec["refft"])}
+    names = [rec["name"] for rec in records]
+    date = doc.pop("_date_utc", None)
+    doc["refft_lane_devices"] = names
+    if date is not None:
+        doc["_date_utc"] = date
+    return doc
+
+
+def product_per_length(frag: dict[str, Any]) -> dict[str, Any]:
+    """The per_length block of one product device fragment (its measurements,
+    one row each; a prefill-only prompt has no decode TPS)."""
+    entry, refft = frag["entry"], frag["refft"]
+    runs = entry.get("iterations_per_prompt")
+    lengths = [per_length_row(
+        n=m.get("prompt_tokens"), prompt_id=m.get("id"), runs=runs,
+        ttft_best=m.get("time_to_first_token_milliseconds"),
+        ttft_mean=m.get("time_to_first_token_milliseconds"),
+        tps_best=m.get("decode_tokens_per_second"),
+        tps_mean=m.get("decode_tokens_per_second"),
+        decode_tokens=m.get("generated_tokens")) for m in refft.get("measurements", [])]
+    return per_length_section(
+        lengths, commit=entry.get("runtime_release"), date=entry.get("date_utc"),
+        writer="scripts/write_perf_yaml.py", sources=[entry["source_run"]] if entry.get("source_run") else [])
+
+
 def scalar(value: Any) -> str:
     if value is None:
         return "null"
@@ -113,6 +236,8 @@ def scalar(value: Any) -> str:
     if isinstance(value, (int, float)):
         return repr(value)
     text = str(value)
+    if isinstance(value, _ExactText) and _YAML_AMBIGUOUS.match(text):
+        return json.dumps(text, ensure_ascii=False)
     if text == "" or re.search(r'[:#\[\]{}",()\n]', text) or text.strip() != text:
         return json.dumps(text, ensure_ascii=False)
     return text
@@ -860,7 +985,7 @@ def assemble_doc(fragments: dict[str, dict[str, Any]], date_utc: str) -> dict[st
             continue
         name = frag["name"]
         devices[name] = frag["entry"]
-        perf_metrics[name] = {"refft": frag["refft"]}
+        perf_metrics[name] = {"refft": {**frag["refft"], "per_length": product_per_length(frag)}}
         chipset = (frag.get("entry") or {}).get("chipset")
         if chipset and chipset not in chipsets:
             chipsets.append(chipset)
@@ -980,7 +1105,7 @@ def main(argv: list[str] | None = None) -> int:
 
     fragments = load_fragments(runs_dir)
     fragments[args.device] = frag
-    doc = assemble_doc(fragments, rec["date_utc"])
+    doc = merge_lane_records(assemble_doc(fragments, rec["date_utc"]), load_lane_records(hardware))
     date = doc.pop("_date_utc", rec["date_utc"])
     write_perf_yaml(Path(args.perf_yaml), doc, date)
     print(f"updated {args.perf_yaml}  key={profile['key']}", flush=True)
