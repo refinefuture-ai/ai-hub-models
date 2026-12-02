@@ -1,0 +1,207 @@
+# The test config of Qwen3-4B-Instruct-2507 on board 172 (report_tool.sh;
+# format: src/refft_ai_hub_models/report_tool/config.py; paths relative to this
+# file). From the refft lane's benchmark/perf/configs/qwen3-4b-board172.yaml.
+schema: refft.perf_config.v1
+name: qwen3_4b-board172
+board:
+  name: board 172
+  host: root@10.10.0.172
+  lock: board-172
+model:
+  name: Qwen3-4B-Instruct-2507
+  quantization: W4A16
+  context_slots: 131072
+measure:
+  decode_tokens: 12
+  runner: null
+  sweep_manifest: null
+  cdsp:
+    1x:
+      sides:
+      - R172
+      - Q4BL
+      package: /data/refft_pipeline_qwen3-4b-w4a16_pack
+      plan:
+      - group: sweep
+        rounds: 3
+        lengths:
+        - 30
+        - 60
+        - 90
+        - 128
+        - 148
+        - 256
+        - 276
+        - 512
+        - 532
+        - 1024
+        - 1044
+        - 1536
+        - 2048
+        - 2068
+        - 2560
+        - 3072
+        - 3092
+        - 3584
+        - 3967
+      - group: long
+        rounds: 3
+        lengths:
+        - 8192
+        - 16384
+        - 32768
+        - 65536
+        - 130944
+    2x:
+      sides:
+      - R172:tp2
+      - Q4BL:tp2
+      package: /data/refft_pipeline_tp_output_v2_pack
+      plan:
+      - group: sweep
+        rounds: 3
+        lengths:
+        - 30
+        - 60
+        - 90
+        - 128
+        - 148
+        - 256
+        - 276
+        - 512
+        - 532
+        - 1024
+        - 1044
+        - 1536
+        - 2048
+        - 2068
+        - 2560
+        - 3072
+        - 3092
+        - 3584
+        - 3967
+      - group: long
+        rounds: 3
+        lengths:
+        - 8192
+        - 16384
+        - 32768
+        - 65536
+        - 130944
+baselines:
+- name: QNN
+  dsp: 1
+  source:
+    url: https://aihub.qualcomm.com/iot/models/qwen3_4b_instruct_2507
+    text: QC AI Hub, Dragonwing IQ-9075 EVK, GenieX - QAIRT W4A16, NPU (qualcomm/ai-hub-models v0.68.0
+      perf.yaml)
+  hub:
+    perf_yaml: baselines/qualcomm-ai-hub-models-v0.68.0.perf.yaml
+    device: Dragonwing IQ-9075 EVK
+    runtime: GenieX - QAIRT
+    compute_unit: npu
+- name: llama.cpp
+  dsp: 1
+  source:
+    url: https://aihub.qualcomm.com/iot/models/qwen3_4b_instruct_2507
+    text: QC AI Hub, Dragonwing IQ-9075 EVK, GenieX - llama.cpp Q4_0, NPU (qualcomm/ai-hub-models v0.68.0
+      perf.yaml)
+  hub:
+    perf_yaml: baselines/qualcomm-ai-hub-models-v0.68.0.perf.yaml
+    device: Dragonwing IQ-9075 EVK
+    runtime: GenieX - llama.cpp
+    compute_unit: npu
+mmlu: null
+page:
+  output: report_qwen3_4b-board172.html
+  table:
+    type: standard
+  chart_baseline:
+    name: QNN
+    label: QNN · 1× cDSP
+  title: Qwen3-4B refft vs QNN / llama.cpp
+  eyebrow: CDSP1 · Qwen3-4B W4A16
+  section_eyebrow: decode = 12 · refft new / QNN and llama.cpp from QC AI Hub
+  conditions:
+  - 'Hardware: IQ-9075 EVK'
+  - 'OS: Ubuntu 24.04'
+  - 'Model: Qwen3-4B-Instruct-2507'
+  - 'Quantization: W4A16'
+  - 'PPL: -'
+  lede: 'Every load after its own reboot (it stands in for the power cycle on this board; the user''s
+    ruling of 2026-11-26). Fresh refft measurements at all 19 original prompt lengths, 1× and 2× cDSP.
+    Baseline from QC AI Hub (Dragonwing IQ-9075 EVK, GenieX - QAIRT, W4A16, NPU; <a href="https://aihub.qualcomm.com/iot/models/qwen3_4b_instruct_2507">https://aihub.qualcomm.com/iot/models/qwen3_4b_instruct_2507</a>):
+    each published context fills only its own row (512, 1024, 2048, 3072; 4096 on the 3967 row), TTFT
+    = context / its published prefill speed, TPS its published decode speed; every other length reads
+    -.'
+  facts:
+  - - board
+    - IQ-9075 EVK · QCS9075
+  - - DSP
+    - 1× CDSP1 / 2× CDSP0+1
+  - - model
+    - Qwen3-4B W4A16
+  - - refft
+    - '{code_ref}'
+  - - refft measured
+    - '{date}'
+  - - QNN / llama.cpp
+    - QC AI Hub · QAIRT W4A16 512–4096 · llama.cpp Q4_0 512, 4096
+  - - MMLU
+    - N/A
+  summary:
+  - - '{first_tps:.2f} tok/s'
+    - Single cDSP · prefill 30 · decode 12
+  - - '{tp_vs_single_last:.2f}×'
+    - Complete TP decode TPS at 3967 vs new single
+  - - 19 / 19
+    - All original lengths · decode 12
+  notes:
+  - '<b>Provenance:</b> QNN and llama.cpp from <a href="https://aihub.qualcomm.com/iot/models/qwen3_4b_instruct_2507">QC
+    AI Hub</a> (Dragonwing IQ-9075 EVK, NPU): QNN = GenieX - QAIRT W4A16 (contexts 512, 1024, 2048, 3072,
+    4096); llama.cpp = GenieX - llama.cpp Q4_0 (contexts 512, 4096). each published context fills only
+    its own row (512, 1024, 2048, 3072; 4096 on the 3967 row), TTFT = context / its published prefill
+    speed, TPS its published decode speed; every other length reads -.'
+  - <b>Board and OS:</b> refft ran on board 172 (Ubuntu 24.04); the QNN values are QC AI Hub's published
+    IQ-9075 EVK values.
+  - <b>prefill</b> is prompt length; <b>decode</b> is generated tokens. All 19 original lengths are measured
+    at decode 12 (3 rounds) for both 1× and 2× cDSP. Future performance sweeps use decode 12 only.
+  - <b>TTFT</b> includes complete prefill and ends at the first generated token; model loading is recorded
+    separately. <b>TPS</b> is (decode − 1) / first-to-last-token time. QNN TTFT is derived from QC AI
+    Hub's published prefill speed (context / prefill speed).
+  - <b>Statistics:</b> refft displays the lowest measured TTFT and highest measured TPS across the eligible
+    validated records for each prompt/DSP count, which may come from different runs or accepted versions.
+    Raw samples, descriptive means and selected-run provenance are retained. Optimization acceptance uses
+    paired A/B means; displayed best values do not determine net gain.
+  - <b>Configuration:</b> context 4096 for the 19-length decode-12 sweep; 4 HVX workers, 0 DMA engines,
+    1 matrix worker; greedy decoding with EOS 151643. Long-prompt source files record their actual decode
+    count and context.
+  - <b>MMLU:</b> N/A. No MMLU run exists yet for the Qwen3-4B W4A16 product (none in the repository, on
+    10.10.0.9 or on 10.10.0.110). The standard is 5-shot, all 57 subjects, BF16 against the W4A16 fake-quantized
+    product (AGENTS 7.9.3.3).
+  - <b>Output:</b> single/TP IDs are checked at every length and every round at decode 12. Every length's
+    IDs are equal across rounds, and 1× equals 2×; the 30-token golden IDs pass. Diagnostic capture is
+    disabled.
+  - <b>Complete TP:</b> <code>--htp_count=2 --tp_decode=tp</code>; both prefill and decode use output-channel-sharded
+    full-K projections, preserving original banks and quantization. The older attention-only decoder is
+    not measured here.
+  - <b>Comparison scope:</b> refft 1× vs QNN is the same DSP count; QNN is a published value, not a same-board
+    measurement.
+  - <b>Run dates:</b> session filenames use controller UTC. The board logger wall clock is not synchronized;
+    TTFT/TPS use elapsed DSP timers rather than wall-clock timestamps.
+  - '<b>Long rows (board 172, 2026-12-02):</b> the board-213 report''s long rows by its method (report_qwen3-4b_20261130;
+    rolling/scripts/run_case.py): 1× cDSP 8192 resident (context 8320), 16384 .. 130944 rolling (one PD,
+    <code>--pd_mode=rolling</code>); 2× cDSP 8192 .. 130944 rolling (<code>--htp_count=2 --tp_decode=tp</code>,
+    the TP output pack), each at board 213''s context (8320 / 16512 / 32896 / 65568 / 131072); 3 rounds,
+    every load from its own reboot, decode 12, refft <code>0d0c952be</code>''s build (the 19 lengths''
+    Qwen3-4B code), <code>ab_20261202T001132Z_b172_q4b_0d0c952be.csv</code>. The prompts are board 213''s
+    (the same sha256); the 12 ids equal board 213''s at every length, every round, 1× and 2×. 1× cDSP
+    65536 and 130944 (rolling, the user''s request of 2026-12-02): 3 rounds, <code>ab_20261202T061347Z_b172_q4b_long1x_0d0c952be.csv</code>,
+    the same build and binaries; their 12 ids equal the 2× rows'' in every round. At 65536 and 130944
+    the ids, 1× and 2×, repeat one or two tokens, as on board 213.'
+  - <b>2× cDSP speedup:</b> TTFT uses QNN TTFT / refft 2× TTFT; TPS uses refft 2× TPS / QNN TPS. These
+    columns compare different DSP counts.
+  contact:
+    text: 'Refft.ai（北京精微致远科技有限公司）, Mobile: +8613601058554'
+    email: mingzhang@refinefuture.ai
+  vision: null

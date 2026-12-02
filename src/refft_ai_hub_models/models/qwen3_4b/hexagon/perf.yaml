@@ -320,6 +320,36 @@ devices:
       known_issues:
         - id: visa_server_mutex
           summary: Always kill visa_server before refft-hexagon product runs.
+  Dragonwing IQ-9075 EVK (QCS9075) 1×cDSP — refft lane:
+    status: measured
+    device_model: QCS9075
+    soc: QCS9075
+    board: board 172
+    host: root@10.10.0.172
+    chipset: qualcomm-qcs9075
+    runtime: "refft lane (the refft repository's Hexagon pipeline, refft-cli)"
+    runtime_release: e98cb5d42
+    date_utc: "2026-12-01"
+    multi_htp: false
+    device_world: 1
+    physical_htp_count: 1
+    package: /data/refft_pipeline_qwen3-4b-w4a16_pack
+    source: refft lane results qwen3-4b-board172.perf.yaml
+  Dragonwing IQ-9075 EVK (QCS9075) 2×cDSP — refft lane:
+    status: measured
+    device_model: QCS9075
+    soc: QCS9075
+    board: board 172
+    host: root@10.10.0.172
+    chipset: qualcomm-qcs9075
+    runtime: "refft lane (the refft repository's Hexagon pipeline, refft-cli)"
+    runtime_release: e98cb5d42
+    date_utc: "2026-12-01"
+    multi_htp: true
+    device_world: 2
+    physical_htp_count: 2
+    package: /data/refft_pipeline_tp_output_v2_pack
+    source: refft lane results qwen3-4b-board172.perf.yaml
 precisions:
   w4+fp16:
     components:
@@ -461,6 +491,56 @@ precisions:
                   prompt: Who are you?
                   ignore_eos: true
                   source: metrics.genie.query.kpis
+              per_length:
+                provenance:
+                  commit: 0.6.5.dev682+g9833e0505
+                  date: "2026-08-13T08:06:33Z"
+                  writer: scripts/write_perf_yaml.py
+                  sources:
+                    - reports/runs/20260813_010614.json
+                  boot_ids: null
+                  platform: null
+                  manifest: null
+                lengths:
+                  - n: 64
+                    prompt_id: prefill_c64
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 191.29
+                      mean: 191.29
+                    tps:
+                      best: null
+                      mean: null
+                    decode_tokens: 1
+                    context: null
+                    accepted: true
+                  - n: 128
+                    prompt_id: prefill_c128
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 319.74
+                      mean: 319.74
+                    tps:
+                      best: null
+                      mean: null
+                    decode_tokens: 1
+                    context: null
+                    accepted: true
+                  - n: 12
+                    prompt_id: who_are_you
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 126.78
+                      mean: 126.78
+                    tps:
+                      best: 20.4
+                      mean: 20.4
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
           Dragonwing IQ-9075 (QCS9075) 2×HTP:
             refft:
               llm_metrics:
@@ -597,3 +677,1028 @@ precisions:
                   prompt: Who are you?
                   ignore_eos: true
                   source: metrics.genie.query.kpis
+              per_length:
+                provenance:
+                  commit: 0.6.5.dev682+g9833e0505
+                  date: "2026-08-13T08:07:13Z"
+                  writer: scripts/write_perf_yaml.py
+                  sources:
+                    - reports/runs/20260813_010648.json
+                  boot_ids: null
+                  platform: null
+                  manifest: null
+                lengths:
+                  - n: 64
+                    prompt_id: prefill_c64
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 152.02
+                      mean: 152.02
+                    tps:
+                      best: null
+                      mean: null
+                    decode_tokens: 1
+                    context: null
+                    accepted: true
+                  - n: 128
+                    prompt_id: prefill_c128
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 234.95
+                      mean: 234.95
+                    tps:
+                      best: null
+                      mean: null
+                    decode_tokens: 1
+                    context: null
+                    accepted: true
+                  - n: 12
+                    prompt_id: who_are_you
+                    group: product
+                    runs: 1
+                    ttft_ms:
+                      best: 113.32
+                      mean: 113.32
+                    tps:
+                      best: 22.82
+                      mean: 22.82
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+  w4a16:
+    components:
+      Qwen3-4B-Instruct-2507:
+        performance_metrics:
+          Dragonwing IQ-9075 EVK (QCS9075) 1×cDSP — refft lane:
+            refft:
+              per_length:
+                provenance:
+                  commit: e98cb5d42
+                  date: "2026-12-01"
+                  writer: report_tool import
+                  sources:
+                    - csv: benchmark/results/ab_20261201T031213Z_b172_q4b_e98cb5d42.csv
+                      sha256: bd91d10dbc645dba99ac43516b0688951a301ad0d4be734d539bcad68ad84813
+                      sides:
+                        - R172
+                        - "R172:tp2"
+                    - csv: benchmark/results/ab_20261202T001132Z_b172_q4b_0d0c952be.csv
+                      sha256: f0ed28822c00615910232031f207953a574bffaa9460d1e942c196ce091d9daf
+                      sides:
+                        - Q4BL
+                        - "Q4BL:tp2"
+                    - csv: benchmark/results/ab_20261202T061347Z_b172_q4b_long1x_0d0c952be.csv
+                      sha256: 25ce9d4533a94537dc718bb3bb8215408b431a943ebd7a2152f6a45f5019cfd6
+                      sides:
+                        - Q4BL
+                  boot_ids:
+                    sweep:
+                      - 016ee185
+                      - 031237da
+                      - 058cb305
+                      - 072399e3
+                      - 07c8747b
+                      - 08615d12
+                      - 0d2b7ec1
+                      - 0eb78280
+                      - 0f2b0fa9
+                      - 119c3669
+                      - 153dd077
+                      - 15eebec2
+                      - 190222fc
+                      - 1cf04d2a
+                      - 2078fbe6
+                      - 23c6a8cd
+                      - 26440fe1
+                      - 276335f0
+                      - 2e09f153
+                      - 2fc5d6c2
+                      - 32405ddd
+                      - 3259afd0
+                      - 33057c52
+                      - 376ed1dc
+                      - 37c83987
+                      - 388e4af0
+                      - "39341592"
+                      - 3ca1f5d9
+                      - 3e1ab2b3
+                      - 3f4bfe64
+                      - 4255a4a6
+                      - 438e4f33
+                      - 464626a2
+                      - 4a93ff21
+                      - 4c3fc84f
+                      - 4f5fbd31
+                      - 4f615f91
+                      - 50d522af
+                      - 5223fa80
+                      - 55f5d969
+                      - 5dd6089b
+                      - 5f036d50
+                      - 5fde75d4
+                      - "64132201"
+                      - 65349bb5
+                      - 66b68b38
+                      - 67001f92
+                      - 68afe297
+                      - 6b2777c6
+                      - 6ba871ec
+                      - 6fdc148c
+                      - 71d1559f
+                      - 760319ee
+                      - 7ad799f6
+                      - 7b2f3d3d
+                      - 7fba2d10
+                      - 82b6b033
+                      - 83cefbd1
+                      - 85ed1a13
+                      - 87e79855
+                      - 895f29c0
+                      - 8fa42284
+                      - 9155bf35
+                      - 94fb89b7
+                      - 961fe927
+                      - 96c682b9
+                      - 9988a8bb
+                      - 9b26d348
+                      - 9dd0d008
+                      - 9ea40a4f
+                      - 9f10c783
+                      - a107c6ca
+                      - a61574a5
+                      - b07fe0b2
+                      - b316bcaa
+                      - b52b64b4
+                      - b7bf7908
+                      - b8338a30
+                      - b83f6907
+                      - bb09efb3
+                      - bc242a32
+                      - bc5e34de
+                      - bc96e35d
+                      - bd1b4d7f
+                      - c4fd42d9
+                      - c9bfc34a
+                      - cbdcf953
+                      - cd17a873
+                      - ce33f6b0
+                      - cee82f07
+                      - d0e434ac
+                      - d37ce2b9
+                      - d4aef3e8
+                      - d5395c0a
+                      - d9647c7e
+                      - dd53bb6f
+                      - dd58fb0e
+                      - de6b7eec
+                      - de9235b3
+                      - e52d3ef7
+                      - e90ba546
+                      - eaeafad0
+                      - eba12ea7
+                      - ece89fbe
+                      - edd934c9
+                      - ee033485
+                      - efc10012
+                      - f4d52a3f
+                      - f9f3c551
+                      - f9f8d1e8
+                      - fb3b9083
+                      - fb8d0c31
+                      - fd3aec6b
+                      - fdd2c54d
+                    long:
+                      - 06ec1519
+                      - 19fc07e9
+                      - 1e5c3e38
+                      - 3c6ef591
+                      - 441fe5bb
+                      - 44fddb54
+                      - 53f7a21a
+                      - 5e698fee
+                      - 61501e6d
+                      - 68e45cdb
+                      - 70e56b9c
+                      - 7118f6e6
+                      - 7732cbb6
+                      - 80dccef4
+                      - 8e11eb97
+                      - 9335149b
+                      - 9462c57b
+                      - af4b76c5
+                      - b18b35c3
+                      - b8060b00
+                      - bed3361a
+                      - c201511f
+                      - cac5e8c5
+                      - ddd31f8f
+                      - e07ff1a3
+                      - e159269c
+                      - e361916f
+                      - eafdca64
+                      - f04d1804
+                      - fd92499d
+                  platform: null
+                  manifest: null
+                lengths:
+                  - n: 30
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 48.3
+                      mean: 48.53333333333333
+                    tps:
+                      best: 23.66
+                      mean: 23.6
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 60
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 56.4
+                      mean: 57.199999999999996
+                    tps:
+                      best: 23.65
+                      mean: 23.606666666666666
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 90
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 71.6
+                      mean: 72.73333333333333
+                    tps:
+                      best: 23.58
+                      mean: 23.54
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 128
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 88.1
+                      mean: 88.46666666666667
+                    tps:
+                      best: 23.15
+                      mean: 23.046666666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 148
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 129.9
+                      mean: 130.36666666666667
+                    tps:
+                      best: 23.14
+                      mean: 23.116666666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 256
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 172.4
+                      mean: 173.70000000000002
+                    tps:
+                      best: 22.88
+                      mean: 22.73
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 276
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 214.1
+                      mean: 214.76666666666665
+                    tps:
+                      best: 22.87
+                      mean: 22.793333333333333
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 512
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 348.2
+                      mean: 352.26666666666665
+                    tps:
+                      best: 21.19
+                      mean: 21.12666666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 532
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 395.9
+                      mean: 398.7
+                    tps:
+                      best: 21.23
+                      mean: 21.223333333333333
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 1024
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 733.1
+                      mean: 746.3666666666667
+                    tps:
+                      best: 20.29
+                      mean: 20.203333333333333
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 1044
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 787.3
+                      mean: 794.8333333333333
+                    tps:
+                      best: 20.25
+                      mean: 20.206666666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 1536
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 1143.9
+                      mean: 1146.7333333333333
+                    tps:
+                      best: 19.35
+                      mean: 19.32
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 2048
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 1573.6
+                      mean: 1584.2
+                    tps:
+                      best: 17.93
+                      mean: 17.85333333333333
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 2068
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 1632.2
+                      mean: 1636.0333333333333
+                    tps:
+                      best: 17.97
+                      mean: 17.903333333333332
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 2560
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 2023.7
+                      mean: 2032.1666666666667
+                    tps:
+                      best: 17.15
+                      mean: 17.04
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 3072
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 2510.3
+                      mean: 2519.1666666666665
+                    tps:
+                      best: 16.41
+                      mean: 16.38
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 3092
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 2549.6
+                      mean: 2553.6
+                    tps:
+                      best: 16.41
+                      mean: 16.39666666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 3584
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 2985.2
+                      mean: 3009.633333333333
+                    tps:
+                      best: 15.78
+                      mean: 15.736666666666666
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 3967
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 3432.7
+                      mean: 3433.9333333333334
+                    tps:
+                      best: 15.11
+                      mean: 15.11
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 8192
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 13405.6
+                      mean: 13430.666666666666
+                    tps:
+                      best: 12.28
+                      mean: 12.26
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 16384
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 46735.065
+                      mean: 46890.851
+                    tps:
+                      best: 5.801338
+                      mean: 5.719787666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 32768
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 167112.635
+                      mean: 167373.47666666668
+                    tps:
+                      best: 3.527918
+                      mean: 3.512611666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 65536
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 624927.184
+                      mean: 625407.2353333334
+                    tps:
+                      best: 1.926366
+                      mean: 1.9174823333333333
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 130944
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 2396262.57
+                      mean: 2401719.6536666667
+                    tps:
+                      best: 1.019567
+                      mean: 1.0143756666666666
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+          Dragonwing IQ-9075 EVK (QCS9075) 2×cDSP — refft lane:
+            refft:
+              per_length:
+                provenance:
+                  commit: e98cb5d42
+                  date: "2026-12-01"
+                  writer: report_tool import
+                  sources:
+                    - csv: benchmark/results/ab_20261201T031213Z_b172_q4b_e98cb5d42.csv
+                      sha256: bd91d10dbc645dba99ac43516b0688951a301ad0d4be734d539bcad68ad84813
+                      sides:
+                        - R172
+                        - "R172:tp2"
+                    - csv: benchmark/results/ab_20261202T001132Z_b172_q4b_0d0c952be.csv
+                      sha256: f0ed28822c00615910232031f207953a574bffaa9460d1e942c196ce091d9daf
+                      sides:
+                        - Q4BL
+                        - "Q4BL:tp2"
+                    - csv: benchmark/results/ab_20261202T061347Z_b172_q4b_long1x_0d0c952be.csv
+                      sha256: 25ce9d4533a94537dc718bb3bb8215408b431a943ebd7a2152f6a45f5019cfd6
+                      sides:
+                        - Q4BL
+                  boot_ids:
+                    sweep:
+                      - 016ee185
+                      - 031237da
+                      - 058cb305
+                      - 072399e3
+                      - 07c8747b
+                      - 08615d12
+                      - 0d2b7ec1
+                      - 0eb78280
+                      - 0f2b0fa9
+                      - 119c3669
+                      - 153dd077
+                      - 15eebec2
+                      - 190222fc
+                      - 1cf04d2a
+                      - 2078fbe6
+                      - 23c6a8cd
+                      - 26440fe1
+                      - 276335f0
+                      - 2e09f153
+                      - 2fc5d6c2
+                      - 32405ddd
+                      - 3259afd0
+                      - 33057c52
+                      - 376ed1dc
+                      - 37c83987
+                      - 388e4af0
+                      - "39341592"
+                      - 3ca1f5d9
+                      - 3e1ab2b3
+                      - 3f4bfe64
+                      - 4255a4a6
+                      - 438e4f33
+                      - 464626a2
+                      - 4a93ff21
+                      - 4c3fc84f
+                      - 4f5fbd31
+                      - 4f615f91
+                      - 50d522af
+                      - 5223fa80
+                      - 55f5d969
+                      - 5dd6089b
+                      - 5f036d50
+                      - 5fde75d4
+                      - "64132201"
+                      - 65349bb5
+                      - 66b68b38
+                      - 67001f92
+                      - 68afe297
+                      - 6b2777c6
+                      - 6ba871ec
+                      - 6fdc148c
+                      - 71d1559f
+                      - 760319ee
+                      - 7ad799f6
+                      - 7b2f3d3d
+                      - 7fba2d10
+                      - 82b6b033
+                      - 83cefbd1
+                      - 85ed1a13
+                      - 87e79855
+                      - 895f29c0
+                      - 8fa42284
+                      - 9155bf35
+                      - 94fb89b7
+                      - 961fe927
+                      - 96c682b9
+                      - 9988a8bb
+                      - 9b26d348
+                      - 9dd0d008
+                      - 9ea40a4f
+                      - 9f10c783
+                      - a107c6ca
+                      - a61574a5
+                      - b07fe0b2
+                      - b316bcaa
+                      - b52b64b4
+                      - b7bf7908
+                      - b8338a30
+                      - b83f6907
+                      - bb09efb3
+                      - bc242a32
+                      - bc5e34de
+                      - bc96e35d
+                      - bd1b4d7f
+                      - c4fd42d9
+                      - c9bfc34a
+                      - cbdcf953
+                      - cd17a873
+                      - ce33f6b0
+                      - cee82f07
+                      - d0e434ac
+                      - d37ce2b9
+                      - d4aef3e8
+                      - d5395c0a
+                      - d9647c7e
+                      - dd53bb6f
+                      - dd58fb0e
+                      - de6b7eec
+                      - de9235b3
+                      - e52d3ef7
+                      - e90ba546
+                      - eaeafad0
+                      - eba12ea7
+                      - ece89fbe
+                      - edd934c9
+                      - ee033485
+                      - efc10012
+                      - f4d52a3f
+                      - f9f3c551
+                      - f9f8d1e8
+                      - fb3b9083
+                      - fb8d0c31
+                      - fd3aec6b
+                      - fdd2c54d
+                    long:
+                      - 06ec1519
+                      - 19fc07e9
+                      - 1e5c3e38
+                      - 3c6ef591
+                      - 441fe5bb
+                      - 44fddb54
+                      - 53f7a21a
+                      - 5e698fee
+                      - 61501e6d
+                      - 68e45cdb
+                      - 70e56b9c
+                      - 7118f6e6
+                      - 7732cbb6
+                      - 80dccef4
+                      - 8e11eb97
+                      - 9335149b
+                      - 9462c57b
+                      - af4b76c5
+                      - b18b35c3
+                      - b8060b00
+                      - bed3361a
+                      - c201511f
+                      - cac5e8c5
+                      - ddd31f8f
+                      - e07ff1a3
+                      - e159269c
+                      - e361916f
+                      - eafdca64
+                      - f04d1804
+                      - fd92499d
+                  platform: null
+                  manifest: null
+                lengths:
+                  - n: 30
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 42.6
+                      mean: 43.46666666666667
+                    tps:
+                      best: 26.47
+                      mean: 26.126666666666665
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 60
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 48.3
+                      mean: 48.4
+                    tps:
+                      best: 26.41
+                      mean: 26.34
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 90
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 57.3
+                      mean: 57.43333333333333
+                    tps:
+                      best: 26.43
+                      mean: 26.333333333333332
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 128
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 66.1
+                      mean: 67.33333333333333
+                    tps:
+                      best: 26.2
+                      mean: 25.726666666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 148
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 101.0
+                      mean: 102.1
+                    tps:
+                      best: 25.97
+                      mean: 25.793333333333333
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 256
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 125.7
+                      mean: 125.8
+                    tps:
+                      best: 25.61
+                      mean: 25.576666666666664
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 276
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 162.2
+                      mean: 162.3
+                    tps:
+                      best: 25.85
+                      mean: 25.686666666666667
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 512
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 250.6
+                      mean: 254.23333333333332
+                    tps:
+                      best: 25.04
+                      mean: 24.846666666666668
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 532
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 289.4
+                      mean: 293.2333333333333
+                    tps:
+                      best: 24.99
+                      mean: 24.863333333333333
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 1024
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 516.4
+                      mean: 522.0333333333333
+                    tps:
+                      best: 24.31
+                      mean: 24.27
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 1044
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 562.1
+                      mean: 565.0333333333333
+                    tps:
+                      best: 24.39
+                      mean: 24.27
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 1536
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 797.9
+                      mean: 804.0666666666667
+                    tps:
+                      best: 23.7
+                      mean: 23.483333333333334
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 2048
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 1087.1
+                      mean: 1091.1
+                    tps:
+                      best: 22.76
+                      mean: 22.490000000000002
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 2068
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 1132.2
+                      mean: 1142.8333333333333
+                    tps:
+                      best: 22.83
+                      mean: 22.593333333333334
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 2560
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 1412.8
+                      mean: 1416.1
+                    tps:
+                      best: 22.0
+                      mean: 21.696666666666665
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 3072
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 1711.6
+                      mean: 1715.0666666666666
+                    tps:
+                      best: 21.14
+                      mean: 21.096666666666668
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 3092
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 1754.7
+                      mean: 1765.0
+                    tps:
+                      best: 21.29
+                      mean: 21.15
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 3584
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 2043.1
+                      mean: 2054.9333333333334
+                    tps:
+                      best: 20.59
+                      mean: 20.393333333333334
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 3967
+                    prompt_id: null
+                    group: sweep
+                    runs: 3
+                    ttft_ms:
+                      best: 2274.6
+                      mean: 2282.133333333333
+                    tps:
+                      best: 19.88
+                      mean: 19.81
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 8192
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 8144.444
+                      mean: 8188.897
+                    tps:
+                      best: 13.009965
+                      mean: 12.873083666666666
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 16384
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 26180.231
+                      mean: 26232.659
+                    tps:
+                      best: 9.318961
+                      mean: 9.265391333333334
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 32768
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 88326.354
+                      mean: 88428.566
+                    tps:
+                      best: 6.18033
+                      mean: 6.141371666666666
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 65536
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 320592.673
+                      mean: 320623.417
+                    tps:
+                      best: 3.646007
+                      mean: 3.6365156666666665
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+                  - n: 130944
+                    prompt_id: null
+                    group: long
+                    runs: 3
+                    ttft_ms:
+                      best: 1215786.394
+                      mean: 1216140.4876666667
+                    tps:
+                      best: 1.95204
+                      mean: 1.949703
+                    decode_tokens: 12
+                    context: null
+                    accepted: true
+refft_lane_devices:
+  - "Dragonwing IQ-9075 EVK (QCS9075) 1×cDSP — refft lane"
+  - "Dragonwing IQ-9075 EVK (QCS9075) 2×cDSP — refft lane"
