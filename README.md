@@ -32,8 +32,20 @@ src/refft_ai_hub_models/models/<model_id>/
     <pkg>/                  VISA modeling via refft.hexagon.ops
     scripts/                install / serve / cli / perf
     reports/runs/*.json     official generate metrics (generated)
+    perf.yaml               measured results (generated; every device's
+                            refft block has a per_length section)
+    perf/                   report slot: <model>-<board>.yaml test config
+                            (+ its baseline / vision files) and runs/*.json
+                            refft-lane run records
     quantization/           optional AIMET recipes
 ```
+
+A model measured only through the refft lane (the refft repository's
+Hexagon pipeline) has `spec.yaml`, `hexagon/README.md`, `hexagon/perf/` and
+the generated `hexagon/perf.yaml`; its refft-hexagon package is pending.
+Its devices are keyed `Dragonwing IQ-9075 EVK (QCS9075) <N>×cDSP — refft lane`,
+apart from the product-binary devices. The report page of a test config:
+[`report_tool/report_tool.sh`](src/refft_ai_hub_models/report_tool/report_tool.sh).
 
 There is **no** `<model>/scripts` dispatcher. Pick a hardware directory and
 run its scripts in place. The reference walk-through is
@@ -53,6 +65,10 @@ sits under a hardware directory.
 | [LFM2.5-VL-3B](src/refft_ai_hub_models/models/lfm2_5_vl_3b/) | `lfm2_5_vl_3b` | Measured on SM8850 (text-first) — same hybrid LM as 2.6B |
 | [LFM2.5-8B-A1B](src/refft_ai_hub_models/models/lfm2_5_8b_a1b/) | `lfm2_5_8b_a1b` | Measured on Dragonwing IQ-9075 (QCS9075) — hybrid MoE, 1×/2×HTP |
 | [SmolVLM2-500M-Video-Instruct](src/refft_ai_hub_models/models/smolvlm2/) | `smolvlm2` | Measured on SM8850 and IQ-9075 — vision+text, pin-all RFTB |
+| [Qwen3.5-0.8B](src/refft_ai_hub_models/models/qwen3_5_0_8b/) | `qwen3_5_0_8b` | Measured via refft lane, package pending — IQ-9075 EVK 1×cDSP |
+| [Qwen3.5-35B-A3B](src/refft_ai_hub_models/models/qwen3_5_35b_a3b/) | `qwen3_5_35b_a3b` | Measured via refft lane, package pending — IQ-9075 EVK 1×/2×cDSP |
+| [Qwen3.6-35B-A3B](src/refft_ai_hub_models/models/qwen3_6_35b_a3b/) | `qwen3_6_35b_a3b` | Measured via refft lane, package pending — IQ-9075 EVK 1×/2×cDSP |
+| [MiniCPM-V-4.7-35B-A3B](src/refft_ai_hub_models/models/minicpm_v4_7_35b_a3b/) | `minicpm_v4_7_35b_a3b` | Measured via refft lane, package pending — IQ-9075 EVK 2×cDSP |
 
 ## Quick start
 
