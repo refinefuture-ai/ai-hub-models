@@ -6,12 +6,10 @@ description: Onboard a new model into refft-ai-hub-models — create its package
 # Adding a model to refft-ai-hub-models
 
 The short contract is [docs/ADDING_A_MODEL.md](../../../docs/ADDING_A_MODEL.md).
-Worked examples (quantize, debug vs product, reports, Hugging Face):
+Worked example (quantize, debug vs product, reports, Hugging Face):
 
 * [docs/ADAPTING_QWEN3_4B.md](../../../docs/ADAPTING_QWEN3_4B.md) —
   dense GQA reference, including 1×HTP / 2×HTP
-* [docs/ADAPTING_LFM2_5_2_6B.md](../../../docs/ADAPTING_LFM2_5_2_6B.md) —
-  hybrid short-conv port that copied qwen3_4b, plus a second board
 
 `src/refft_ai_hub_models/models/qwen3_4b/hexagon/` is the reference
 implementation — copy from it. This skill is the operating procedure for

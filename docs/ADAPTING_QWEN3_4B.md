@@ -9,8 +9,7 @@ product, official reports, and Hugging Face. Copy the *order* and the
 *rules*. Copy the Qwen3 geometry only if you are porting another dense
 GQA decoder of similar size.
 
-A hybrid (short-conv + attention) port that *copied this package* is
-[`ADAPTING_LFM2_5_2_6B.md`](ADAPTING_LFM2_5_2_6B.md). Dual-HTP *ideas*
+Dual-HTP *ideas*
 (rank shards, `page_i` + `page_i_r1`, `PHYSICAL_HTP_COUNT`) come from
 LFM2.5-8B-A1B — **do not copy that tree**. Qwen3-4B is pin-all +
 single-image on both 1× and 2×; 8B-A1B is paged.
@@ -711,8 +710,7 @@ callers do not pick up a mixed pack. To rename without re-uploading
 
 ## 17. Commit and docs
 
-Commit **only this model**. Do not sweep unrelated `lfm2_*` / `glm46v`
-/ `smolvlm2` / `qwen3_8b` dirty files.
+Commit **only this model**. Do not sweep other models' dirty files.
 
 Include:
 

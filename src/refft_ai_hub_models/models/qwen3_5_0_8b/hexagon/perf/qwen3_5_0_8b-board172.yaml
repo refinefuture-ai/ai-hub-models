@@ -1,0 +1,191 @@
+# The test config of Qwen3.5-0.8B on board 172 (report_tool.sh;
+# format: src/refft_ai_hub_models/report_tool/config.py; paths relative to this
+# file). From the refft lane's benchmark/perf/configs/qwen3_5-0.8b-board172.yaml.
+schema: refft.perf_config.v1
+name: qwen3_5_0_8b-board172
+board:
+  name: board 172
+  host: root@10.10.0.172
+  lock: board-172
+model:
+  name: Qwen3.5-0.8B
+  quantization: W4A16
+  context_slots: 131072
+measure:
+  decode_tokens: 12
+  runner: null
+  sweep_manifest: null
+  cdsp:
+    1x:
+      sides:
+      - R172
+      - Q08N
+      package: /data/refft_pipeline_qwen3_5-0.8b-w4a16_pack
+      plan:
+      - group: sweep
+        rounds: 3
+        lengths:
+        - 30
+        - 60
+        - 90
+        - 128
+        - 148
+        - 256
+        - 276
+        - 512
+        - 532
+        - 1024
+        - 1044
+        - 1536
+        - 2048
+        - 2068
+        - 2560
+        - 3072
+        - 3092
+        - 3584
+        - 3967
+      - group: long
+        rounds: 3
+        lengths:
+        - 8192
+        - 16384
+        - 32768
+        - 65536
+        - 130944
+baselines:
+- name: llama.cpp
+  dsp: 1
+  source:
+    url: https://aihub.qualcomm.com/iot/models/qwen3_5_0_8b
+    text: QC AI Hub, Dragonwing IQ-9075 EVK, GenieX - llama.cpp Q4_0, NPU (qualcomm/ai-hub-models v0.68.0
+      perf.yaml)
+  hub:
+    perf_yaml: baselines/qualcomm-ai-hub-models-v0.68.0.perf.yaml
+    device: Dragonwing IQ-9075 EVK
+    runtime: GenieX - llama.cpp
+    compute_unit: npu
+mmlu: null
+page:
+  output: report_qwen3_5_0_8b-board172.html
+  table:
+    type: standard
+  chart_baseline:
+    name: QNN
+    label: QNN · 1× cDSP
+  title: Qwen3.5-0.8B refft vs llama.cpp
+  eyebrow: CDSP1 · Qwen3.5-0.8B W4A16
+  section_eyebrow: decode = 12 · refft new / llama.cpp from QC AI Hub
+  conditions:
+  - 'Hardware: IQ-9075 EVK'
+  - 'OS: Ubuntu 24.04'
+  - 'Model: Qwen3.5-0.8B'
+  - 'Quantization: W4A16'
+  - 'PPL: +1.80%'
+  lede: 'Every load after its own reboot (it stands in for the power cycle on this board; the user''s
+    ruling of 2026-11-26). Fresh refft measurements at {n_measured} of the 19 original prompt lengths,
+    every one within the 131072-slot context. Baseline from QC AI Hub (Dragonwing IQ-9075 EVK, GenieX
+    - llama.cpp, Q4_0, NPU; <a href="https://aihub.qualcomm.com/iot/models/qwen3_5_0_8b">https://aihub.qualcomm.com/iot/models/qwen3_5_0_8b</a>):
+    each published context fills only its own row (512, 1024, 2048, 3072; 4096 on the 3967 row), TTFT
+    = context / its published prefill speed, TPS its published decode speed; every other length reads
+    -.'
+  facts:
+  - - board
+    - IQ-9075 EVK · QCS9075
+  - - DSP
+    - 1× CDSP1
+  - - model
+    - Qwen3.5-0.8B W4A16
+  - - weights
+    - model.safetensors 0.947 GiB · sha256 416662d03571…
+  - - board pack
+    - 0.988 GiB, 3 PDs resident
+  - - perplexity
+    - 1.0180× BF16
+  - - refft
+    - '{code_ref}'
+  - - refft measured
+    - '{date}'
+  - - QNN / llama.cpp
+    - QC AI Hub · QNN - · llama.cpp contexts 512, 4096
+  - - MMLU
+    - BF16 0.5032 → W4A16 0.4702 (−3.30)
+  summary:
+  - - '{first_tps:.2f} tok/s'
+    - Single cDSP · prefill 30 · decode 12
+  - - '{last_tps:.2f} tok/s'
+    - Single cDSP · prefill {last_n} · decode 12
+  - - '{n_measured} / 19'
+    - Original lengths within the 131072-slot context · decode 12
+  notes:
+  - '<b>Provenance:</b> QNN and llama.cpp from <a href="https://aihub.qualcomm.com/iot/models/qwen3_5_0_8b">QC
+    AI Hub</a> (Dragonwing IQ-9075 EVK, NPU): GenieX - QAIRT publishes nothing for this model (QNN reads
+    -); GenieX - llama.cpp Q4_0 publishes contexts 512 and 4096. each published context fills only its
+    own row (512, 1024, 2048, 3072; 4096 on the 3967 row), TTFT = context / its published prefill speed,
+    TPS its published decode speed; every other length reads -.'
+  - '<b>prefill</b> is prompt length: the whole prompt after the model''s own chat template (the user
+    turn, the system turn before it from 60 tokens on, and the assistant header with an empty think block),
+    counted in ids of the model''s tokenizer; <b>decode</b> is generated tokens. The {n_measured} original
+    lengths within the 131072-slot context are measured at decode 12 (3 rounds) on 1× cDSP; the other
+    lengths read NOT SUPPORTED. Future performance sweeps use decode 12 only.'
+  - <b>TTFT</b> includes complete prefill and ends at the first generated token; model loading is recorded
+    separately. <b>TPS</b> is (decode − 1) / first-to-last-token time.
+  - <b>Statistics:</b> refft displays the lowest measured TTFT and highest measured TPS across the validated
+    runs for each prompt length, which may come from different runs. Raw samples, descriptive means and
+    selected-run provenance are retained. Optimization acceptance uses paired A/B means; displayed best
+    values do not determine net gain.
+  - <b>Configuration:</b> context 1568 for 30 .. 1536 and 4000 for 2048 .. 3967 (each run's longest prompt
+    plus 12, whole 32-slot blocks; past 2048 the gated attention's 2048-column windows merge, the user's
+    ruling of 2026-12-01); three PDs, every pack resident; 4 HVX workers, 0 DMA engines, 1 matrix worker;
+    <code>--physical_layout=1</code>; greedy decoding with EOS 248044 (<code>&lt;|endoftext|&gt;</code>),
+    so every run decodes all 12 tokens.
+  - '<b>Weights:</b> the product <code>Qwen3.5-0.8B.refft_w4a16_ufixed16_pcq</code> (jump host <code>/workspace/research/lm-data/models/Qwen/</code>):
+    <code>model.safetensors</code> 1 016 748 030 B (0.947 GiB), sha256 <code>416662d03571…</code>, 508
+    tensors (U8 187, U16 62, F32 223, BF16 36). Board pack <code>/data/refft_pipeline_qwen3_5-0.8b-w4a16_pack</code>
+    (packs <code>416662d0_g4d8</code>): pd0 629 489 664 + pd1 86 327 296 + pd2 344 588 288 = 1 060 405
+    248 B (0.988 GiB), resident in three PDs.'
+  - '<b>W4A16:</b> as <code>refft_quantization_metadata.json</code> (<code>refft.hexagon_mixed_ufixed4x2_ufixed8_fp16_metadata.v1</code>)
+    and <code>activation_quant_tensors.json</code> state it. W4 linears: ufixed4x2, per-channel (PCQ,
+    row) scale, zero point 8, 185 tensors (every GDN, attention and MLP projection but one). int8 linears:
+    ufixed8, per-channel, zero point 128, 2 tensors (<code>lm_head.weight</code> and layer 1''s <code>in_proj_z</code>,
+    AdaScale''s int8 fallback; the dense model has no router or shared gate). Embedding and norms: ufixed16
+    per-tensor, 62. Dense F32: 72 (A_log, dt_bias, conv1d, gated-norm weights). A16 activations: ufixed16,
+    static per-tensor, 815 encodings (735 calibrated, 80 aliases). KV caches: ufixed8 static per-tensor,
+    12.'
+  - '<b>Precision:</b> WikiText-2 perplexity over the same 16 × 2048 test windows (32 752 scored tokens):
+    BF16 16.7586; fake-quantized product 17.1134 (1.0212×); the bit-exact device model 17.0603 (<b>1.0180×</b>
+    BF16; <code>qwen3_5/device_model/results/perplexity_20261106_46e3685cf.txt</code>). IDs: the device
+    model equals the board on 4 / 4 chat prompts over their whole generation; against the fake-quant reference
+    (48 new tokens; <code>qwen3_5/results/coherence_20261105T185126Z_46e3685cf.txt</code>) prompts 0 and
+    2 are identical, prompt 1 matches 21 leading ids and prompt 3 matches 2.'
+  - '<b>MMLU:</b> 5-shot, 57 subjects, 14,042 questions (cais/mmlu test split, dev shots, lm-eval-harness
+    mmlu prompt, letter log-likelihood), BF16 against the W4A16 fake-quantized product <code>Qwen3.5-0.8B.refft_w4a16_ufixed16_pcq</code>.
+    Overall micro 0.5032 → 0.4702 (−3.30) points; subject mean 0.5218 → 0.4872 (−3.45). Categories: humanities
+    0.4480 → 0.4155 (−3.25); other 0.5488 → 0.5095 (−3.93); social sciences 0.5811 → 0.5340 (−4.71); stem
+    0.4646 → 0.4510 (−1.36). Identical answers: 65.6 %. Tool refft-qimet mmlu_layerwise.py f1c41db, 2026-11-06;
+    per-subject results: <a href="../../benchmark/results/mmlu/qwen3_5-0.8b/mmlu_report.json">mmlu_report.json</a>
+    (from <code>10.10.0.9:/workspace/research/tmp/mmlu/Qwen3.5-0.8B/mmlu_report.json</code>).'
+  - '<b>Output:</b> IDs are checked at every length and every round at decode 12. All IDs are equal. Diagnostic
+    capture is disabled. Against board 213''s run of 2026-11-06 (refft <code>cf2be883e</code>, the same
+    prompt ids): equal at 9 of the 12 lengths; 30, 1044 and 1536 differ, both sides fluent text, from
+    the refft changes since that run.'
+  - '<b>Long rows (board 172, 2026-12-02):</b> 8192, 16384, 32768, 65536 and 130944 on 1× cDSP, three
+    PDs resident, each at its own context (the length plus 12 in whole 32-slot blocks: 8224 / 16416 /
+    32800 / 65568 / 130976); refft <code>459b715ed</code> (the gated attention''s 2048-column windows
+    to 64, graph rooms past four windows from peaks measured on board 172); 3 rounds, every load from
+    its own reboot, decode 12, <code>ab_20261202T050351Z_b172_q08_ctx131k_long.csv</code>. The prompts
+    are the same generator''s (the model''s chat template); the 12 IDs are equal across the three rounds
+    at every length. At or below 4096 that build keeps the earlier graph rooms: against the build before
+    it (A/B at 30 / 512 / 1536, 3 rounds, a reboot per load) every graph''s task, edge and copy use and
+    room is the same, and so are the 12 IDs; TTFT and TPS are level.'
+  - <b>Comparison scope:</b> refft W4A16 on one cDSP vs QC AI Hub's published NPU values. This model runs
+    on one cDSP only; its 2× cDSP columns read -.
+  - <b>Evidence:</b> <a href="../../benchmark/results/ab_20261201T022440Z_b172_q08_merged_4096.csv">d12
+    CSV</a> / <a href="../../benchmark/results/ab_20261201T022440Z_b172_q08_merged_4096.csv.log">IDs/log</a>;
+    <a href="x.validation.json">validation manifest</a>; <a href="../README.md">reproduction task</a>.
+  - <b>Run dates:</b> session filenames use controller UTC; every load started from its own reboot of
+    board 172 (no power relay; the user's ruling of 2026-11-26), boots <code>{boots}</code>. The board
+    logger wall clock is not synchronized; TTFT/TPS come from the host-side timers.
+  contact:
+    text: 'Refft.ai（北京精微致远科技有限公司）, Mobile: +8613601058554'
+    email: mingzhang@refinefuture.ai
+  vision: null

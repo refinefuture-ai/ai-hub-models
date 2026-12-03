@@ -1,0 +1,398 @@
+{
+ "schema": "refft.vision_report.v1",
+ "title": "Qwen3.5 vision tower (ViT), P1 board results",
+ "board": "IQ-9075 EVK (board 213) · CDSP1 · every run from its own power cycle",
+ "date": "2026-11-13",
+ "branch": "worktree-agent-a08cb573983994ebf (lane V35)",
+ "results_root": "tasks/hexagon/pipeline-path",
+ "tower": {
+  "depth": 27,
+  "patch": 16,
+  "merge": 2,
+  "image_markers": 2,
+  "text_prompt_tokens": 30
+ },
+ "grids": [
+  {
+   "h": 16,
+   "w": 16,
+   "benches": {
+    "W4": {
+     "layer": {
+      "min_ms": 3.5513,
+      "mean_ms": 3.6085,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-layer/results/bench_20261113T143941Z_ebba4e323.md"
+     },
+     "merger": {
+      "min_ms": 1.0065,
+      "mean_ms": 1.0296,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-merger/results/bench_20261113T142325Z_ebba4e323.md"
+     },
+     "input": {
+      "min_ms": 0.102,
+      "mean_ms": 0.129,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-input/results/bench_20261113T142104Z_ebba4e323.md"
+     }
+    },
+    "int8": {
+     "layer": {
+      "min_ms": 3.6841,
+      "mean_ms": 3.7464,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-layer/results/bench_20261113T143941Z_ebba4e323.md"
+     },
+     "merger": {
+      "min_ms": 1.3328,
+      "mean_ms": 1.3543,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-merger/results/bench_20261113T142325Z_ebba4e323.md"
+     },
+     "input": {
+      "min_ms": 0.1213,
+      "mean_ms": 0.1551,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-input/results/bench_20261113T142104Z_ebba4e323.md"
+     }
+    }
+   }
+  },
+  {
+   "h": 26,
+   "w": 20,
+   "benches": {
+    "W4": {
+     "layer": {
+      "min_ms": 9.4065,
+      "mean_ms": 9.4897,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-layer/results/bench_20261113T143941Z_ebba4e323.md"
+     },
+     "merger": {
+      "min_ms": 2.4991,
+      "mean_ms": 2.5437,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-merger/results/bench_20261113T142325Z_ebba4e323.md"
+     },
+     "input": {
+      "min_ms": 0.2528,
+      "mean_ms": 0.2962,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-input/results/bench_20261113T142104Z_ebba4e323.md"
+     }
+    },
+    "int8": {
+     "layer": {
+      "min_ms": 9.7372,
+      "mean_ms": 9.8228,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-layer/results/bench_20261113T143941Z_ebba4e323.md"
+     },
+     "merger": {
+      "min_ms": 3.3195,
+      "mean_ms": 3.3476,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-merger/results/bench_20261113T142325Z_ebba4e323.md"
+     },
+     "input": {
+      "min_ms": 0.3008,
+      "mean_ms": 0.3439,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-input/results/bench_20261113T142104Z_ebba4e323.md"
+     }
+    }
+   }
+  },
+  {
+   "h": 48,
+   "w": 48,
+   "benches": {
+    "W4": {
+     "layer": {
+      "min_ms": 61.733,
+      "mean_ms": 61.8803,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-layer/results/bench_20261113T143941Z_ebba4e323.md"
+     },
+     "merger": {
+      "min_ms": 9.0129,
+      "mean_ms": 9.0566,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-merger/results/bench_20261113T142325Z_ebba4e323.md"
+     },
+     "input": {
+      "min_ms": 0.9063,
+      "mean_ms": 0.9416,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-input/results/bench_20261113T142104Z_ebba4e323.md"
+     }
+    },
+    "int8": {
+     "layer": {
+      "min_ms": 63.1441,
+      "mean_ms": 63.3963,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-layer/results/bench_20261113T143941Z_ebba4e323.md"
+     },
+     "merger": {
+      "min_ms": 11.9314,
+      "mean_ms": 11.9689,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-merger/results/bench_20261113T142325Z_ebba4e323.md"
+     },
+     "input": {
+      "min_ms": 1.0808,
+      "mean_ms": 1.1204,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-input/results/bench_20261113T142104Z_ebba4e323.md"
+     }
+    }
+   }
+  },
+  {
+   "h": 64,
+   "w": 64,
+   "benches": {
+    "W4": {
+     "layer": {
+      "min_ms": 113.8627,
+      "mean_ms": 114.1529,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-layer/results/bench_20261113T143941Z_ebba4e323.md"
+     },
+     "merger": {
+      "min_ms": 15.9486,
+      "mean_ms": 16.0044,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-merger/results/bench_20261113T142325Z_ebba4e323.md"
+     },
+     "input": {
+      "min_ms": 1.6105,
+      "mean_ms": 1.6434,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-input/results/bench_20261113T142104Z_ebba4e323.md"
+     }
+    },
+    "int8": {
+     "layer": {
+      "min_ms": 116.6343,
+      "mean_ms": 116.8681,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-layer/results/bench_20261113T143941Z_ebba4e323.md"
+     },
+     "merger": {
+      "min_ms": 21.2036,
+      "mean_ms": 21.24,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-merger/results/bench_20261113T142325Z_ebba4e323.md"
+     },
+     "input": {
+      "min_ms": 1.9187,
+      "mean_ms": 1.9527,
+      "code_ref": "ebba4e323",
+      "source": "qwen3_5/vision/blocks/vision-input/results/bench_20261113T142104Z_ebba4e323.md"
+     }
+    }
+   }
+  }
+ ],
+ "units": [
+  {
+   "unit": "ActivationTileOp GELU tanh / erf",
+   "shape": "every u16 code × 7 encodings",
+   "weights": "—",
+   "cases": "62",
+   "values": "1 654 784",
+   "board": "BIT-EXACT",
+   "mean": "—",
+   "rms": "—",
+   "min_us": "—",
+   "mean_us": "—",
+   "code_ref": "2edfefe19"
+  },
+  {
+   "unit": "LayerNormTileOp",
+   "shape": "1–144 channel blocks",
+   "weights": "—",
+   "cases": "21",
+   "values": "1 216 512",
+   "board": "BIT-EXACT",
+   "mean": "—",
+   "rms": "—",
+   "min_us": "—",
+   "mean_us": "—",
+   "code_ref": "2edfefe19"
+  },
+  {
+   "unit": "ActivationOp GELU tanh / erf",
+   "shape": "128×4352 / 32×4608",
+   "weights": "—",
+   "cases": "20",
+   "values": "7 045 120",
+   "board": "BIT-EXACT",
+   "mean": "—",
+   "rms": "—",
+   "min_us": "963 / 358",
+   "mean_us": "—",
+   "code_ref": "2edfefe19"
+  },
+  {
+   "unit": "LayerNormOp",
+   "shape": "128×1152",
+   "weights": "—",
+   "cases": "9",
+   "values": "1 327 104",
+   "board": "BIT-EXACT",
+   "mean": "—",
+   "rms": "—",
+   "min_us": "50",
+   "mean_us": "—",
+   "code_ref": "2edfefe19"
+  },
+  {
+   "unit": "EncoderMlpOp",
+   "shape": "128×1152 → 4352 → 1152",
+   "weights": "W4",
+   "cases": "9",
+   "values": "1 327 104",
+   "board": "BIT-EXACT",
+   "mean": "+0.0085",
+   "rms": "0.50–0.87",
+   "min_us": "1052",
+   "mean_us": "1076",
+   "code_ref": "2edfefe19"
+  },
+  {
+   "unit": "EncoderMlpOp",
+   "shape": "128×1152 → 4352 → 1152",
+   "weights": "W8",
+   "cases": "9",
+   "values": "1 327 104",
+   "board": "BIT-EXACT",
+   "mean": "−0.0065",
+   "rms": "0.34–0.47",
+   "min_us": "1078",
+   "mean_us": "1118",
+   "code_ref": "2edfefe19"
+  },
+  {
+   "unit": "EncoderKvStoreOp",
+   "shape": "128 rows → u8 K / V",
+   "weights": "—",
+   "cases": "27",
+   "values": "1 857 024",
+   "board": "BIT-EXACT",
+   "mean": "+0.0044 / +0.0052",
+   "rms": "0.289",
+   "min_us": "190–210",
+   "mean_us": "—",
+   "code_ref": "2edfefe19"
+  },
+  {
+   "unit": "EncoderAttentionOp",
+   "shape": "16 heads × 128 rows · 2048 / 4096 keys",
+   "weights": "u8 K / V",
+   "cases": "21",
+   "values": "5 505 024",
+   "board": "BIT-EXACT",
+   "mean": "−0.59 (recorded)",
+   "rms": "2.27–2.53",
+   "min_us": "790 / 1890",
+   "mean_us": "—",
+   "code_ref": "2edfefe19"
+  },
+  {
+   "unit": "Vision input",
+   "shape": "16×16 / 20×26 / 48×48 / 64×64 patches (W×H)",
+   "weights": "W4",
+   "cases": "12",
+   "values": "all rows",
+   "board": "BIT-EXACT",
+   "mean": "+0.0388",
+   "rms": "1.048",
+   "min_us": "image table",
+   "mean_us": "image table",
+   "code_ref": "36023e565"
+  },
+  {
+   "unit": "Vision input",
+   "shape": "16×16 / 20×26 / 48×48 / 64×64 patches (W×H)",
+   "weights": "int8",
+   "cases": "12",
+   "values": "all rows",
+   "board": "BIT-EXACT",
+   "mean": "−0.0406",
+   "rms": "0.897",
+   "min_us": "image table",
+   "mean_us": "image table",
+   "code_ref": "36023e565"
+  },
+  {
+   "unit": "Vision layer, after attention",
+   "shape": "16×16 / 20×26 / 48×48 patches (W×H)",
+   "weights": "W4",
+   "cases": "9",
+   "values": "all rows, K / V bytes",
+   "board": "BIT-EXACT",
+   "mean": "+0.0410",
+   "rms": "0.897",
+   "min_us": "image table",
+   "mean_us": "image table",
+   "code_ref": "36023e565"
+  },
+  {
+   "unit": "Vision layer, after attention",
+   "shape": "16×16 / 20×26 / 48×48 patches (W×H)",
+   "weights": "int8",
+   "cases": "9",
+   "values": "all rows, K / V bytes",
+   "board": "BIT-EXACT",
+   "mean": "−0.0287",
+   "rms": "0.807",
+   "min_us": "image table",
+   "mean_us": "image table",
+   "code_ref": "36023e565"
+  },
+  {
+   "unit": "Vision layer, whole block (recorded)",
+   "shape": "16×16 / 20×26 / 48×48 patches (W×H)",
+   "weights": "W4 / int8",
+   "cases": "18",
+   "values": "all rows, K / V bytes",
+   "board": "BIT-EXACT",
+   "mean": "−0.0121 / −0.0248",
+   "rms": "4.12 / 15.6",
+   "min_us": "—",
+   "mean_us": "—",
+   "code_ref": "36023e565"
+  },
+  {
+   "unit": "Vision merger",
+   "shape": "16×16 / 20×26 / 48×48 patches (W×H)",
+   "weights": "W4",
+   "cases": "9",
+   "values": "all merged rows",
+   "board": "BIT-EXACT",
+   "mean": "−0.0424",
+   "rms": "8.51",
+   "min_us": "image table",
+   "mean_us": "image table",
+   "code_ref": "36023e565"
+  },
+  {
+   "unit": "Vision merger",
+   "shape": "16×16 / 20×26 / 48×48 patches (W×H)",
+   "weights": "int8",
+   "cases": "9",
+   "values": "all merged rows",
+   "board": "BIT-EXACT",
+   "mean": "−0.0893 (over ±0.05)",
+   "rms": "3.70",
+   "min_us": "image table",
+   "mean_us": "image table",
+   "code_ref": "36023e565"
+  }
+ ]
+}
