@@ -52,3 +52,9 @@ hardwares:
 - id: hexagon
   runtime: refft-hexagon
   path: hexagon/
+
+# The standard install and run of each hardware, shown on the model page.
+install_and_run:
+  hexagon:
+    install: "curl -fsSL https://raw.githubusercontent.com/refinefuture-ai/refft.cpp/main/refft-hexagon/install.sh | sh"
+    run: "refft-hexagon cli --prompt 'Who are you?' --model refinefuture-ai/Qwen3-4B-Instruct-2507"
