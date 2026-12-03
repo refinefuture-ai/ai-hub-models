@@ -17,8 +17,8 @@
 #      scripts/perf.sh --world-size 1
 #      scripts/perf.sh --world-size 2
 #
-#  1×HTP and 2×HTP are two devices in perf.yaml (same field layout as
-#  lfm2_5_8b_a1b). Each successful run collects board system_info.
+#  1×HTP and 2×HTP are two devices in perf.yaml (each with the full
+#  Hub field layout). Each successful run collects board system_info.
 # =============================================================================
 set -euo pipefail
 

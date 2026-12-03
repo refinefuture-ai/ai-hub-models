@@ -8,15 +8,13 @@ single-file RFTB. `refft-hexagon vm` is debug only.
 
 For a full walk-through of a real port (quantize → debug generate →
 RFTB → official three-run report → Hugging Face), see the worked
-examples:
+example:
 
 * [ADAPTING_QWEN3_4B.md](ADAPTING_QWEN3_4B.md) — dense GQA reference,
   including 1×HTP / 2×HTP as two devices
-* [ADAPTING_LFM2_5_2_6B.md](ADAPTING_LFM2_5_2_6B.md) — hybrid
-  short-conv port that copied `qwen3_4b/hexagon`, plus a second board
 
 Throughout, `<id>` is the new model's directory name (lowercase, underscores:
-`qwen3_4b`, `lfm2_5_8b_a1b`).
+`qwen3_4b`, `qwen3_5_35b_a3b`).
 
 ---
 
@@ -142,7 +140,7 @@ model, cDSP counts, plan, baselines and the page's text; format in
 `report_tool/config.py`) and `hexagon/perf.yaml`. Every device's `refft`
 block in perf.yaml carries a `per_length` section (best / mean TTFT and TPS
 per prompt length, runs, provenance; format in `report_tool/hub_perf.py`),
-which the writers (`scripts/write_perf_yaml.py`, `bench_smolvlm2.py`) rebuild
+which the writers (`scripts/write_perf_yaml.py`) rebuild
 from the run records on every write.
 
 Measurements of the **refft lane** (the refft repository's Hexagon

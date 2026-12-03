@@ -12,12 +12,10 @@ programs into one `.refft` file; `cli` / `serve` / `perf` run
 The reference implementation is
 [`qwen3_4b/hexagon`](src/refft_ai_hub_models/models/qwen3_4b/hexagon/).
 The short onboard contract is [`docs/ADDING_A_MODEL.md`](docs/ADDING_A_MODEL.md).
-Worked examples (quantize → debug → RFTB → official reports → Hugging Face):
+Worked example (quantize → debug → RFTB → official reports → Hugging Face):
 
 * [`docs/ADAPTING_QWEN3_4B.md`](docs/ADAPTING_QWEN3_4B.md) — dense GQA
   reference, including 1×HTP / 2×HTP
-* [`docs/ADAPTING_LFM2_5_2_6B.md`](docs/ADAPTING_LFM2_5_2_6B.md) —
-  hybrid short-conv port that copied this package
 
 ## Layout
 
@@ -58,13 +56,7 @@ sits under a hardware directory.
 
 | Model | Id | Status |
 |-------|----|--------|
-| [Qwen3-0.6B](src/refft_ai_hub_models/models/qwen3_0_6b/) | `qwen3_0_6b` | Measured on Dragonwing IQ-9075 (QCS9075) — 1×HTP pin-all |
-| [Qwen3-1.7B](src/refft_ai_hub_models/models/qwen3_1_7b/) | `qwen3_1_7b` | Measured on Dragonwing IQ-9075 (QCS9075) — 1×HTP pin-all |
 | [Qwen3-4B-Instruct-2507](src/refft_ai_hub_models/models/qwen3_4b/) | `qwen3_4b` | Measured on Dragonwing IQ-9075 (QCS9075) — **reference** |
-| [LFM2.5-2.6B](src/refft_ai_hub_models/models/lfm2_5_2_6b/) | `lfm2_5_2_6b` | Measured on SM8850 and IQ-9075 — hybrid short-conv + GQA |
-| [LFM2.5-VL-3B](src/refft_ai_hub_models/models/lfm2_5_vl_3b/) | `lfm2_5_vl_3b` | Measured on SM8850 (text-first) — same hybrid LM as 2.6B |
-| [LFM2.5-8B-A1B](src/refft_ai_hub_models/models/lfm2_5_8b_a1b/) | `lfm2_5_8b_a1b` | Measured on Dragonwing IQ-9075 (QCS9075) — hybrid MoE, 1×/2×HTP |
-| [SmolVLM2-500M-Video-Instruct](src/refft_ai_hub_models/models/smolvlm2/) | `smolvlm2` | Measured on SM8850 and IQ-9075 — vision+text, pin-all RFTB |
 | [Qwen3.5-0.8B](src/refft_ai_hub_models/models/qwen3_5_0_8b/) | `qwen3_5_0_8b` | Measured via refft lane, package pending — IQ-9075 EVK 1×cDSP |
 | [Qwen3.5-35B-A3B](src/refft_ai_hub_models/models/qwen3_5_35b_a3b/) | `qwen3_5_35b_a3b` | Measured via refft lane, package pending — IQ-9075 EVK 1×/2×cDSP |
 | [Qwen3.6-35B-A3B](src/refft_ai_hub_models/models/qwen3_6_35b_a3b/) | `qwen3_6_35b_a3b` | Measured via refft lane, package pending — IQ-9075 EVK 1×/2×cDSP |

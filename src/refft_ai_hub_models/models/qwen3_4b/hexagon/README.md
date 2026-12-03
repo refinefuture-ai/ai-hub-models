@@ -130,8 +130,8 @@ scripts/serve.sh stop
 Three separate `refft-hexagon cli --model` runs. Writes
 `reports/logs/{prefill_c64,prefill_c128,who_are_you}_w{1|2}_<stamp>.log` and
 `reports/runs/<stamp>.json` (also `latest.json`). Rebuild `perf.yaml`
-from that JSON. 1×HTP and 2×HTP are filed as **two devices** (same
-field layout as `lfm2_5_8b_a1b`, including `system_info`).
+from that JSON. 1×HTP and 2×HTP are filed as **two devices** (each
+with the full Hub field layout, including `system_info`).
 
 | Run | Input | Metric |
 |-----|--------|--------|

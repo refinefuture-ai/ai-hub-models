@@ -1,7 +1,7 @@
 """A model's hexagon/perf.yaml (the repository's one perf.yaml format) as report rows.
 
-The format the hardware packages' writers produce (scripts/write_perf_yaml.py,
-bench_smolvlm2.py): `devices`, `precisions.<precision>.components.<component>
+The format the hardware packages' writer produces (scripts/write_perf_yaml.py):
+`devices`, `precisions.<precision>.components.<component>
 .performance_metrics.<device>.refft`, and in every refft block a `per_length`
 section:
 
@@ -145,7 +145,7 @@ _YAML_AMBIGUOUS = re.compile(
 
 
 class HubYamlDump:
-    """The hardware packages' YAML layout (bench_smolvlm2.py's yaml_dump), every
+    """The hardware packages' YAML layout (write_perf_yaml.py's yaml dump), every
     string round-tripping as text."""
 
     @classmethod

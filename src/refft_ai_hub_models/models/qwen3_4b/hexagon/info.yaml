@@ -11,8 +11,8 @@ technical_details:
     Product path is on-device `refft-hexagon cli|serve --model <file.refft> --world_size {1|2}`.
     scripts/export.sh emits weight pages and prefill/decode programs into one
     RFTB file. `refft-hexagon vm` is debug-only (scripts/debug.sh).
-    In perf.yaml, 1×HTP and 2×HTP are two devices with the same field layout as
-    lfm2_5_8b_a1b / glm46v (not nested under one device).
+    In perf.yaml, 1×HTP and 2×HTP are two devices each with the full Hub field
+    layout (not nested under one device).
   Weight schedule: 'pin-all (retain=true, resident_window=0). Not GLM/LFM paged parts.'
   Program impl: 'single VISA image per program (full 36L decode / per-C prefill). Same for 1× and 2×.'
   Single HTP device (world_size=1): 'pin-all + single-image prefill_C{16,32,64,128} + decode'

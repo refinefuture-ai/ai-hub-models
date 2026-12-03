@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merge a scripts/perf.sh run JSON into hexagon/perf.yaml.
 
-Field layout matches lfm2_5_8b_a1b/hexagon/perf.yaml (glm46v-compatible):
+Field layout (the Hub perf.yaml format):
 1×HTP and 2×HTP are two devices, each with system_info + configuration +
 precisions.w4+fp16 measurements. Official clocks stay
 [metrics.genie.query.kpis].
@@ -899,8 +899,8 @@ def write_perf_yaml(perf_path: Path, doc: dict[str, Any]) -> None:
         "#   refft-hexagon cli --model Qwen3-4B-Instruct-2507-w4.refft --world_size {1|2}\n"
         "# Prep: kill visa_server; set_max_performance (CPU performance min=max=2.36GHz).\n"
         "#\n"
-        "# Single HTP and dual HTP are filed as **two devices** (same field layout as\n"
-        "# lfm2_5_8b_a1b / glm46v). Pack may ship world1/ + world2/ programs.\n"
+        "# Single HTP and dual HTP are filed as **two devices** (each with the full\n"
+        "# Hub field layout). Pack may ship world1/ + world2/ programs.\n"
         "# Official clocks are [metrics.genie.query.kpis]. Init is not TTFT.\n"
         "# Prefill C=64 / C=128 use just-filled --token_ids (no pad).\n"
         '# TTFT and decode TPS use "Who are you?" max_new_tokens=12 ignore_eos.\n'

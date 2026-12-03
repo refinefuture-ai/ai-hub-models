@@ -4,8 +4,8 @@
 #   refft-hexagon cli --model Qwen3-4B-Instruct-2507-w4.refft --world_size {1|2}
 # Prep: kill visa_server; set_max_performance (CPU performance min=max=2.36GHz).
 #
-# Single HTP and dual HTP are filed as **two devices** (same field layout as
-# lfm2_5_8b_a1b / glm46v). Pack may ship world1/ + world2/ programs.
+# Single HTP and dual HTP are filed as **two devices** (each with the full
+# Hub field layout). Pack may ship world1/ + world2/ programs.
 # Official clocks are [metrics.genie.query.kpis]. Init is not TTFT.
 # Prefill C=64 / C=128 use just-filled --token_ids (no pad).
 # TTFT and decode TPS use "Who are you?" max_new_tokens=12 ignore_eos.
