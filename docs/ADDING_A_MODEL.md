@@ -39,7 +39,13 @@ and get official TTFT / TPOT / TPS from `[metrics.genie.*]` under
 
 ```text
 src/refft_ai_hub_models/models/<id>/
-  spec.yaml                 hardware-agnostic identity
+  spec.yaml                 hardware-agnostic identity, plus install_and_run:
+                            each hardware's standard install and run lines,
+                            which the model page shows, e.g.
+                              install_and_run:
+                                hexagon:
+                                  install: "curl -fsSL .../refft-hexagon/install.sh | sh"
+                                  run: "refft-hexagon cli --prompt 'Who are you?' --model refinefuture-ai/<name>"
   README.md                 pointer at hexagon/
   hexagon/
     README.md               one-page flow
